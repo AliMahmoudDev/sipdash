@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { CartItem } from "@/api/entities";
 import { User } from "@/api/entities";
+import NotificationBell from "@/components/NotificationBell";
 
 const CATEGORIES = [
   { name: "Beer", emoji: "🍺", color: "bg-amber-100 text-amber-800" },
@@ -96,16 +97,19 @@ export default function Home() {
             <MapPin className="w-4 h-4 text-amber-600" />
             <span className="font-medium">New York, NY</span>
           </div>
-          <Link to="/cart" className="relative">
-            <Button variant="outline" size="icon" className="rounded-full border-amber-200">
-              <ShoppingCart className="w-5 h-5 text-amber-700" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-amber-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-                  {cartCount}
-                </span>
-              )}
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <Link to="/cart" className="relative">
+              <Button variant="outline" size="icon" className="rounded-full border-amber-200">
+                <ShoppingCart className="w-5 h-5 text-amber-700" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-amber-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                    {cartCount}
+                  </span>
+                )}
+              </Button>
+            </Link>
+          </div>
         </div>
       </header>
 

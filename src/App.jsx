@@ -6,10 +6,14 @@ import OrderTracking from "./pages/OrderTracking";
 import Orders from "./pages/Orders";
 import Account from "./pages/Account";
 import Rewards from "./pages/Rewards";
+import Notifications from "./pages/Notifications";
+import ToastContainer from "./components/Toast";
 
 export default function App() {
   return (
     <Router>
+      {/* Global toast overlay */}
+      <ToastContainer />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/store/:storeId" element={<StoreDetail />} />
@@ -18,6 +22,7 @@ export default function App() {
         <Route path="/orders" element={<Orders />} />
         <Route path="/account" element={<Account />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>

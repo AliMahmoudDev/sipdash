@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "points_earned",
+        "points_redeemed",
+        "tier_upgrade",
+        "order_update",
+        "promo"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "emoji": {
+      "type": "string"
+    },
+    "is_read": {
+      "type": "boolean"
+    },
+    "points": {
+      "type": "number"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "link": {
+      "type": "string"
+    }
+  },
+  "required": [],
+  "name": "Notification"
+}
