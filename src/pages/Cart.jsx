@@ -1,10 +1,22 @@
 import { useState, useEffect } from "react";
-import { CartItem, User, Order } from "@/api/entities";
+import { CartItem, User, Order, LoyaltyAccount, LoyaltyTransaction } from "@/api/entities";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingBag, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+
+function getTier(lifetimePoints) {
+  if (lifetimePoints >= 1500) return "Gold";
+  if (lifetimePoints >= 500) return "Silver";
+  return "Bronze";
+}
+
+function getPointsRate(tier) {
+  if (tier === "Gold") return 15;
+  if (tier === "Silver") return 12;
+  return 10;
+}
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -15,6 +27,10 @@ export default function Cart() {
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [loyalty, setLoyalty] = useState(null);
+  const [redeemPoints, setRedeemPoints] = useState(0);
+  const [redeemInput, setRedeemInput] = useState("");
+  const [redeemError, setRedeemError] = useState("");
 
   useEffect(() => {
     loadCart();
@@ -26,6 +42,9 @@ export default function Cart() {
       setCurrentUser(user);
       const cart = await CartItem.filter({ customer_id: user.id });
       setCartItems(cart);
+      // Load loyalty
+      const accounts = await LoyaltyAccount.filter({ customer_id: user.id });
+      if (accounts.length > 0) setLoyalty(accounts[0]);
     } catch (e) { console.error(e); }
     setLoading(false);
   };
@@ -39,17 +58,100 @@ export default function Cart() {
       await CartItem.update(item.id, { quantity: newQty });
       setCartItems(prev => prev.map(i => i.id === item.id ? { ...i, quantity: newQty } : i));
     }
+    // Reset redemption if cart changes
+    setRedeemPoints(0);
+    setRedeemInput("");
   };
 
   const removeItem = async (itemId) => {
     await CartItem.delete(itemId);
     setCartItems(prev => prev.filter(i => i.id !== itemId));
+    setRedeemPoints(0);
+    setRedeemInput("");
+  };
+
+  const applyRedemption = () => {
+    setRedeemError("");
+    const pts = parseInt(redeemInput, 10);
+    if (!pts || pts < 100) { setRedeemError("Minimum redemption is 100 points"); return; }
+    if (pts > (loyalty?.points_balance || 0)) { setRedeemError("Not enough points"); return; }
+    if (pts % 100 !== 0) { setRedeemError("Points must be in multiples of 100"); return; }
+    const maxDiscount = subtotal * 0.5; // max 50% off
+    const discount = pts / 100;
+    if (discount > maxDiscount) { setRedeemError(`Max redeemable: ${Math.floor(maxDiscount) * 100} points for this order`); return; }
+    setRedeemPoints(pts);
+  };
+
+  const removeRedemption = () => {
+    setRedeemPoints(0);
+    setRedeemInput("");
+    setRedeemError("");
   };
 
   const subtotal = cartItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   const deliveryFee = cartItems.length > 0 ? 2.99 : 0;
   const serviceFee = subtotal > 0 ? parseFloat((subtotal * 0.05).toFixed(2)) : 0;
-  const total = subtotal + deliveryFee + serviceFee;
+  const pointsDiscount = redeemPoints / 100;
+  const total = Math.max(0, subtotal + deliveryFee + serviceFee - pointsDiscount);
+
+  const tier = getTier(loyalty?.lifetime_points || 0);
+  const pointsRate = getPointsRate(tier);
+  const pointsToEarn = Math.floor(subtotal * pointsRate);
+
+  // Award / update loyalty after order
+  const handleLoyalty = async (orderId) => {
+    try {
+      if (!loyalty) {
+        // Create loyalty account
+        const newBalance = pointsToEarn;
+        const newAccount = await LoyaltyAccount.create({
+          customer_id: currentUser.id,
+          points_balance: newBalance,
+          lifetime_points: newBalance,
+          tier: getTier(newBalance),
+          orders_count: 1,
+        });
+        await LoyaltyTransaction.create({
+          customer_id: currentUser.id,
+          order_id: orderId,
+          type: "earn",
+          points: pointsToEarn,
+          description: `Order reward (+${pointsRate} pts/$1)`,
+          balance_after: newBalance,
+        });
+      } else {
+        let newBalance = loyalty.points_balance - redeemPoints + pointsToEarn;
+        let newLifetime = loyalty.lifetime_points + pointsToEarn;
+
+        if (redeemPoints > 0) {
+          // Log redeem first
+          await LoyaltyTransaction.create({
+            customer_id: currentUser.id,
+            order_id: orderId,
+            type: "redeem",
+            points: redeemPoints,
+            description: `Redeemed for $${pointsDiscount.toFixed(2)} off`,
+            balance_after: loyalty.points_balance - redeemPoints,
+          });
+        }
+        // Log earn
+        await LoyaltyTransaction.create({
+          customer_id: currentUser.id,
+          order_id: orderId,
+          type: "earn",
+          points: pointsToEarn,
+          description: `Order reward (+${pointsRate} pts/$1)`,
+          balance_after: newBalance,
+        });
+        await LoyaltyAccount.update(loyalty.id, {
+          points_balance: newBalance,
+          lifetime_points: newLifetime,
+          tier: getTier(newLifetime),
+          orders_count: (loyalty.orders_count || 0) + 1,
+        });
+      }
+    } catch (e) { console.error("Loyalty error:", e); }
+  };
 
   const placeOrder = async () => {
     if (!address.trim()) { alert("Please enter a delivery address"); return; }
@@ -81,7 +183,7 @@ export default function Cart() {
         payment_method: "Cash on Delivery",
       });
 
-      // Clear cart
+      await handleLoyalty(order.id);
       await Promise.all(cartItems.map(i => CartItem.delete(i.id)));
       navigate(`/order/${order.id}`);
     } catch (e) {
@@ -108,6 +210,12 @@ export default function Cart() {
             <ArrowLeft className="w-6 h-6" />
           </button>
           <h1 className="text-xl font-bold text-gray-900">Your Cart</h1>
+          {loyalty && (
+            <div className="ml-auto flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span className="text-xs font-semibold text-amber-700">{loyalty.points_balance?.toLocaleString()} pts</span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -125,6 +233,14 @@ export default function Cart() {
           </div>
         ) : (
           <>
+            {/* Points Earn Preview Banner */}
+            <div className="bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl p-3 mb-4 flex items-center gap-3">
+              <Star className="w-5 h-5 text-white fill-white flex-shrink-0" />
+              <p className="text-white text-sm font-medium">
+                You'll earn <span className="font-black">{pointsToEarn} pts</span> on this order!
+              </p>
+            </div>
+
             {/* Cart Items */}
             <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
               {cartItems.map((item, idx) => (
@@ -140,17 +256,11 @@ export default function Cart() {
                     <p className="text-amber-700 font-bold text-sm mt-0.5">${item.unit_price?.toFixed(2)}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updateQty(item, -1)}
-                      className="w-7 h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center"
-                    >
+                    <button onClick={() => updateQty(item, -1)} className="w-7 h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center">
                       <Minus className="w-3 h-3" />
                     </button>
                     <span className="font-bold text-gray-900 w-5 text-center">{item.quantity}</span>
-                    <button
-                      onClick={() => updateQty(item, 1)}
-                      className="w-7 h-7 rounded-full bg-amber-600 text-white flex items-center justify-center"
-                    >
+                    <button onClick={() => updateQty(item, 1)} className="w-7 h-7 rounded-full bg-amber-600 text-white flex items-center justify-center">
                       <Plus className="w-3 h-3" />
                     </button>
                     <button onClick={() => removeItem(item.id)} className="ml-2 text-red-400 hover:text-red-600">
@@ -160,6 +270,41 @@ export default function Cart() {
                 </div>
               ))}
             </div>
+
+            {/* Redeem Points */}
+            {loyalty && loyalty.points_balance >= 100 && (
+              <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+                <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2">
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" /> Redeem Points
+                </h3>
+                <p className="text-xs text-gray-500 mb-3">You have <span className="font-semibold text-amber-600">{loyalty.points_balance?.toLocaleString()} pts</span> available · 100 pts = $1 off</p>
+                {redeemPoints > 0 ? (
+                  <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-xl p-3">
+                    <div>
+                      <p className="text-green-700 font-semibold text-sm">🎉 {redeemPoints} pts applied!</p>
+                      <p className="text-green-600 text-xs">Saving ${pointsDiscount.toFixed(2)} on this order</p>
+                    </div>
+                    <button onClick={removeRedemption} className="text-red-400 hover:text-red-600 text-xs underline">Remove</button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      placeholder="Enter points (multiples of 100)"
+                      value={redeemInput}
+                      onChange={e => { setRedeemInput(e.target.value); setRedeemError(""); }}
+                      className="rounded-xl flex-1"
+                      min="100"
+                      step="100"
+                    />
+                    <Button onClick={applyRedemption} className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl px-4">
+                      Apply
+                    </Button>
+                  </div>
+                )}
+                {redeemError && <p className="text-red-500 text-xs mt-1">{redeemError}</p>}
+              </div>
+            )}
 
             {/* Delivery Address */}
             <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
@@ -173,7 +318,7 @@ export default function Cart() {
               />
             </div>
 
-            {/* Delivery Notes */}
+            {/* Special Instructions */}
             <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
               <h3 className="font-bold text-gray-900 mb-3">📝 Special Instructions (optional)</h3>
               <Input
@@ -188,21 +333,22 @@ export default function Cart() {
             <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
               <h3 className="font-bold text-gray-900 mb-3">Order Summary</h3>
               <div className="space-y-2 text-sm text-gray-600">
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span>${subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Delivery fee</span>
-                  <span>${deliveryFee.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Service fee</span>
-                  <span>${serviceFee.toFixed(2)}</span>
-                </div>
+                <div className="flex justify-between"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>Delivery fee</span><span>${deliveryFee.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>Service fee</span><span>${serviceFee.toFixed(2)}</span></div>
+                {redeemPoints > 0 && (
+                  <div className="flex justify-between text-green-600 font-medium">
+                    <span>🎁 Points discount</span>
+                    <span>-${pointsDiscount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="border-t pt-2 flex justify-between font-bold text-gray-900 text-base">
                   <span>Total</span>
                   <span>${total.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-amber-600 text-xs font-medium pt-1">
+                  <span>⭐ Points you'll earn</span>
+                  <span>+{pointsToEarn} pts</span>
                 </div>
               </div>
             </div>
@@ -228,7 +374,7 @@ export default function Cart() {
                   className="mt-0.5 w-5 h-5 rounded accent-amber-600"
                 />
                 <span className="text-sm text-gray-700">
-                  🔞 I confirm that I am 21 years of age or older and agree to show valid ID upon delivery. I understand that alcohol cannot be delivered to minors.
+                  🔞 I confirm that I am 21 years of age or older and agree to show valid ID upon delivery.
                 </span>
               </label>
             </div>

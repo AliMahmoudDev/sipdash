@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string"
+    },
+    "points_balance": {
+      "type": "number"
+    },
+    "lifetime_points": {
+      "type": "number"
+    },
+    "tier": {
+      "type": "string",
+      "enum": [
+        "Bronze",
+        "Silver",
+        "Gold"
+      ]
+    },
+    "orders_count": {
+      "type": "number"
+    }
+  },
+  "required": [],
+  "name": "LoyaltyAccount"
+}

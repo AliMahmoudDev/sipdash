@@ -1,12 +1,19 @@
 import { useState, useEffect } from "react";
-import { User, Order } from "@/api/entities";
+import { User, Order, LoyaltyAccount } from "@/api/entities";
 import { Link } from "react-router-dom";
-import { Package, Settings, LogOut, ChevronRight, Shield } from "lucide-react";
+import { Package, Settings, ChevronRight, Shield, Star } from "lucide-react";
+
+const TIER_STYLES = {
+  Bronze: { emoji: "🥉", color: "from-amber-700 to-amber-500", bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
+  Silver: { emoji: "🥈", color: "from-gray-500 to-gray-300", bg: "bg-gray-50", text: "text-gray-600", border: "border-gray-200" },
+  Gold:   { emoji: "🥇", color: "from-yellow-500 to-amber-400", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200" },
+};
 
 export default function Account() {
   const [user, setUser] = useState(null);
   const [orderCount, setOrderCount] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
+  const [loyalty, setLoyalty] = useState(null);
 
   useEffect(() => {
     loadUser();
@@ -19,20 +26,25 @@ export default function Account() {
       const orders = await Order.filter({ customer_id: u.id });
       setOrderCount(orders.length);
       setTotalSpent(orders.reduce((s, o) => s + (o.total || 0), 0));
+      const accounts = await LoyaltyAccount.filter({ customer_id: u.id });
+      if (accounts.length > 0) setLoyalty(accounts[0]);
     } catch (e) { console.error(e); }
   };
 
+  const tier = loyalty?.tier || "Bronze";
+  const tierStyle = TIER_STYLES[tier] || TIER_STYLES.Bronze;
+
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div className="min-h-screen bg-gray-50 pb-24">
       <header className="bg-amber-600 text-white px-4 pt-10 pb-12">
         <h1 className="text-xl font-bold">Account</h1>
       </header>
 
-      <div className="max-w-2xl mx-auto px-4 -mt-8">
+      <div className="max-w-2xl mx-auto px-4 -mt-8 space-y-4">
         {/* Profile Card */}
-        <div className="bg-white rounded-2xl shadow-sm p-5 mb-4">
+        <div className="bg-white rounded-2xl shadow-sm p-5">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center text-2xl">
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center text-2xl font-bold text-amber-700">
               {user?.full_name?.charAt(0)?.toUpperCase() || "👤"}
             </div>
             <div>
@@ -40,21 +52,47 @@ export default function Account() {
               <p className="text-gray-500 text-sm">{user?.email}</p>
             </div>
           </div>
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-3 mt-4">
+          <div className="grid grid-cols-3 gap-3 mt-4">
             <div className="bg-amber-50 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-amber-700">{orderCount}</p>
               <p className="text-xs text-gray-500">Orders</p>
             </div>
             <div className="bg-amber-50 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-amber-700">${totalSpent.toFixed(0)}</p>
-              <p className="text-xs text-gray-500">Total Spent</p>
+              <p className="text-xs text-gray-500">Spent</p>
+            </div>
+            <div className="bg-amber-50 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold text-amber-700">{loyalty?.points_balance?.toLocaleString() || 0}</p>
+              <p className="text-xs text-gray-500">Points</p>
             </div>
           </div>
         </div>
 
+        {/* Loyalty Card */}
+        <Link to="/rewards">
+          <div className={`bg-gradient-to-br ${tierStyle.color} rounded-2xl p-5 text-white shadow-sm`}>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-white/80 text-xs">SipRewards</p>
+                <p className="text-xl font-bold">{tierStyle.emoji} {tier} Member</p>
+              </div>
+              <Star className="w-8 h-8 text-white/60 fill-white/20" />
+            </div>
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-3xl font-black">{loyalty?.points_balance?.toLocaleString() || 0}</p>
+                <p className="text-white/70 text-xs">points available</p>
+              </div>
+              <div className="text-right">
+                <p className="text-white/80 text-xs">= ${((loyalty?.points_balance || 0) / 100).toFixed(2)} value</p>
+                <p className="text-white/60 text-xs mt-0.5">Tap to view rewards →</p>
+              </div>
+            </div>
+          </div>
+        </Link>
+
         {/* Age Verification Badge */}
-        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 mb-4 flex items-center gap-3">
+        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center gap-3">
           <Shield className="w-6 h-6 text-green-600 flex-shrink-0" />
           <div>
             <p className="font-semibold text-green-800 text-sm">Age Verified ✓</p>
@@ -63,7 +101,7 @@ export default function Account() {
         </div>
 
         {/* Menu Items */}
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
           <Link to="/orders" className="flex items-center justify-between p-4 hover:bg-gray-50 border-b">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
@@ -76,7 +114,19 @@ export default function Account() {
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </div>
           </Link>
-          <div className="flex items-center justify-between p-4 hover:bg-gray-50 border-b opacity-60">
+          <Link to="/rewards" className="flex items-center justify-between p-4 hover:bg-gray-50 border-b">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                <Star className="w-5 h-5 text-yellow-600 fill-yellow-400" />
+              </div>
+              <span className="font-medium text-gray-900">SipRewards</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-amber-600 font-semibold">{loyalty?.points_balance?.toLocaleString() || 0} pts</span>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
+            </div>
+          </Link>
+          <div className="flex items-center justify-between p-4 opacity-50">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
                 <Settings className="w-5 h-5 text-gray-600" />
@@ -88,14 +138,14 @@ export default function Account() {
         </div>
 
         {/* Legal */}
-        <div className="bg-amber-50 rounded-2xl p-4 mb-4">
+        <div className="bg-amber-50 rounded-2xl p-4">
           <p className="text-xs text-amber-800 leading-relaxed">
-            🔞 <strong>Responsible Drinking Notice:</strong> SipDash delivers alcohol only to customers 21+. Valid government-issued ID is required upon delivery. We reserve the right to refuse delivery if the recipient appears intoxicated or cannot provide valid ID. Please drink responsibly.
+            🔞 <strong>Responsible Drinking Notice:</strong> SipDash delivers alcohol only to customers 21+. Valid government-issued ID is required upon delivery. Please drink responsibly.
           </p>
         </div>
 
-        <div className="text-center">
-          <p className="text-xs text-gray-400">SipDash v1.0 · Liquor Delivery</p>
+        <div className="text-center pb-2">
+          <p className="text-xs text-gray-400">SipDash v1.1 · Liquor Delivery</p>
           <p className="text-xs text-gray-400 mt-0.5">Drink responsibly. Must be 21+.</p>
         </div>
       </div>
@@ -104,20 +154,19 @@ export default function Account() {
       <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 z-40">
         <div className="max-w-4xl mx-auto flex justify-around py-2">
           <Link to="/" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
-            <span className="text-xl">🏠</span>
-            <span className="text-xs font-medium">Home</span>
+            <span className="text-xl">🏠</span><span className="text-xs font-medium">Home</span>
           </Link>
           <Link to="/orders" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
-            <span className="text-xl">📦</span>
-            <span className="text-xs font-medium">Orders</span>
+            <span className="text-xl">📦</span><span className="text-xs font-medium">Orders</span>
+          </Link>
+          <Link to="/rewards" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
+            <span className="text-xl">⭐</span><span className="text-xs font-medium">Rewards</span>
           </Link>
           <Link to="/cart" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
-            <span className="text-xl">🛒</span>
-            <span className="text-xs font-medium">Cart</span>
+            <span className="text-xl">🛒</span><span className="text-xs font-medium">Cart</span>
           </Link>
           <Link to="/account" className="flex flex-col items-center gap-0.5 p-2 text-amber-700">
-            <span className="text-xl">👤</span>
-            <span className="text-xs font-medium">Account</span>
+            <span className="text-xl">👤</span><span className="text-xs font-medium">Account</span>
           </Link>
         </div>
       </nav>

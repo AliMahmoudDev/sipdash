@@ -109,6 +109,10 @@ export default function Orders() {
             <span className="text-xl">📦</span>
             <span className="text-xs font-medium">Orders</span>
           </Link>
+          <Link to="/rewards" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
+            <span className="text-xl">⭐</span>
+            <span className="text-xs font-medium">Rewards</span>
+          </Link>
           <Link to="/cart" className="flex flex-col items-center gap-0.5 p-2 text-gray-400 hover:text-amber-700">
             <span className="text-xl">🛒</span>
             <span className="text-xs font-medium">Cart</span>

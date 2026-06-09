@@ -5,6 +5,7 @@ import Cart from "./pages/Cart";
 import OrderTracking from "./pages/OrderTracking";
 import Orders from "./pages/Orders";
 import Account from "./pages/Account";
+import Rewards from "./pages/Rewards";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/order/:orderId" element={<OrderTracking />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/rewards" element={<Rewards />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
