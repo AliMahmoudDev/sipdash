@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "store_id": {
+      "type": "string"
+    },
+    "product_name": {
+      "type": "string"
+    },
+    "product_image": {
+      "type": "string"
+    },
+    "unit_price": {
+      "type": "number"
+    },
+    "quantity": {
+      "type": "number"
+    }
+  },
+  "required": [],
+  "name": "CartItem"
+}

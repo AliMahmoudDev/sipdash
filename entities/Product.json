@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "store_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Beer",
+        "Wine",
+        "Spirits",
+        "Champagne",
+        "Cider",
+        "Mixers",
+        "Other"
+      ]
+    },
+    "subcategory": {
+      "type": "string"
+    },
+    "brand": {
+      "type": "string"
+    },
+    "price": {
+      "type": "number"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "volume_ml": {
+      "type": "number"
+    },
+    "abv": {
+      "type": "number"
+    },
+    "in_stock": {
+      "type": "boolean"
+    },
+    "is_featured": {
+      "type": "boolean"
+    }
+  },
+  "required": [],
+  "name": "Product"
+}

@@ -1,0 +1,23 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import Home from "./pages/Home";
+import StoreDetail from "./pages/StoreDetail";
+import Cart from "./pages/Cart";
+import OrderTracking from "./pages/OrderTracking";
+import Orders from "./pages/Orders";
+import Account from "./pages/Account";
+
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/store/:storeId" element={<StoreDetail />} />
+        <Route path="/cart" element={<Cart />} />
+        <Route path="/order/:orderId" element={<OrderTracking />} />
+        <Route path="/orders" element={<Orders />} />
+        <Route path="/account" element={<Account />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  );
+}
