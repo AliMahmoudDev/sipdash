@@ -7,23 +7,33 @@ import Orders from "./pages/Orders";
 import Account from "./pages/Account";
 import Rewards from "./pages/Rewards";
 import Notifications from "./pages/Notifications";
+import SipBot from "./pages/SipBot";
+import PartyPlanner from "./pages/PartyPlanner";
+import SipPass from "./pages/SipPass";
+import Referral from "./pages/Referral";
+import AdminDashboard from "./pages/AdminDashboard";
 import ToastContainer from "./components/Toast";
 
 export default function App() {
   return (
     <Router>
-      {/* Global toast overlay */}
       <ToastContainer />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/store/:storeId" element={<StoreDetail />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/order/:orderId" element={<OrderTracking />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="/rewards" element={<Rewards />} />
-        <Route path="/notifications" element={<Notifications />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/"                element={<Home />} />
+        <Route path="/store/:storeId"  element={<StoreDetail />} />
+        <Route path="/cart"            element={<Cart />} />
+        <Route path="/order/:orderId"  element={<OrderTracking />} />
+        <Route path="/orders"          element={<Orders />} />
+        <Route path="/account"         element={<Account />} />
+        <Route path="/rewards"         element={<Rewards />} />
+        <Route path="/notifications"   element={<Notifications />} />
+        <Route path="/sipbot"          element={<SipBot />} />
+        <Route path="/drink-finder"    element={<SipBot />} />
+        <Route path="/party-planner"   element={<PartyPlanner />} />
+        <Route path="/sippass"         element={<SipPass />} />
+        <Route path="/referral"        element={<Referral />} />
+        <Route path="/admin"           element={<AdminDashboard />} />
+        <Route path="*"                element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
   );

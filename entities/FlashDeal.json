@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "product_id": {
+      "type": "string"
+    },
+    "store_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "original_price": {
+      "type": "number"
+    },
+    "deal_price": {
+      "type": "number"
+    },
+    "discount_percent": {
+      "type": "number"
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "claimed_count": {
+      "type": "number"
+    },
+    "max_claims": {
+      "type": "number"
+    },
+    "is_active": {
+      "type": "boolean"
+    }
+  },
+  "required": [],
+  "name": "FlashDeal"
+}

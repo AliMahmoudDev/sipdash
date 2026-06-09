@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string"
+    },
+    "cart_snapshot": {
+      "type": "string"
+    },
+    "delivery_address": {
+      "type": "string"
+    },
+    "scheduled_date": {
+      "type": "string"
+    },
+    "scheduled_time": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed",
+        "cancelled"
+      ]
+    },
+    "total": {
+      "type": "number"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [],
+  "name": "ScheduledDelivery"
+}

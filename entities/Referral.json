@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "referrer_id": {
+      "type": "string"
+    },
+    "referral_code": {
+      "type": "string"
+    },
+    "referred_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "completed"
+      ]
+    },
+    "bonus_points": {
+      "type": "number"
+    }
+  },
+  "required": [],
+  "name": "Referral"
+}

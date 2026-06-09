@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { User, Order, LoyaltyAccount } from "@/api/entities";
 import { Link } from "react-router-dom";
-import { Package, Settings, ChevronRight, Shield, Star } from "lucide-react";
+import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard } from "lucide-react";
 
 const TIER_STYLES = {
   Bronze: { emoji: "🥉", color: "from-amber-700 to-amber-500", bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  Silver: { emoji: "🥈", color: "from-gray-500 to-gray-300", bg: "bg-gray-50", text: "text-gray-600", border: "border-gray-200" },
+  Silver: { emoji: "🥈", color: "from-gray-500 to-gray-300",   bg: "bg-gray-50",  text: "text-gray-600",  border: "border-gray-200"  },
   Gold:   { emoji: "🥇", color: "from-yellow-500 to-amber-400", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200" },
 };
 
@@ -15,9 +15,7 @@ export default function Account() {
   const [totalSpent, setTotalSpent] = useState(0);
   const [loyalty, setLoyalty] = useState(null);
 
-  useEffect(() => {
-    loadUser();
-  }, []);
+  useEffect(() => { loadUser(); }, []);
 
   const loadUser = async () => {
     try {
@@ -85,9 +83,21 @@ export default function Account() {
               </div>
               <div className="text-right">
                 <p className="text-white/80 text-xs">= ${((loyalty?.points_balance || 0) / 100).toFixed(2)} value</p>
-                <p className="text-white/60 text-xs mt-0.5">Tap to view rewards →</p>
+                <p className="text-white/60 text-xs mt-0.5">Tap to view →</p>
               </div>
             </div>
+          </div>
+        </Link>
+
+        {/* SipPass Upsell */}
+        <Link to="/sippass">
+          <div className="bg-gradient-to-r from-slate-800 to-slate-600 rounded-2xl p-4 flex items-center gap-3 text-white">
+            <Crown className="w-6 h-6 text-amber-400 flex-shrink-0" />
+            <div className="flex-1">
+              <p className="font-bold text-sm">SipPass Membership</p>
+              <p className="text-slate-300 text-xs">Free delivery + 2x points · $9.99/mo</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-white/40" />
           </div>
         </Link>
 
@@ -100,52 +110,40 @@ export default function Account() {
           </div>
         </div>
 
-        {/* Menu Items */}
+        {/* Menu */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <Link to="/orders" className="flex items-center justify-between p-4 hover:bg-gray-50 border-b">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
-                <Package className="w-5 h-5 text-amber-700" />
+          {[
+            { to: "/orders",        icon: Package,         iconBg: "bg-amber-100",  iconColor: "text-amber-700",  label: "My Orders",        right: `${orderCount} orders` },
+            { to: "/rewards",       icon: Star,            iconBg: "bg-yellow-100", iconColor: "text-yellow-600", label: "SipRewards",       right: `${loyalty?.points_balance?.toLocaleString() || 0} pts`, rightColor: "text-amber-600" },
+            { to: "/referral",      icon: Gift,            iconBg: "bg-green-100",  iconColor: "text-green-600",  label: "Refer & Earn",     right: "+250 pts/friend" },
+            { to: "/party-planner", icon: Users,           iconBg: "bg-pink-100",   iconColor: "text-pink-600",   label: "Party Planner",    right: null },
+            { to: "/sipbot",        icon: null,            iconBg: "bg-indigo-100", iconColor: "",                label: "SipBot AI",        right: null, emoji: "🤖" },
+            { to: "/admin",         icon: LayoutDashboard, iconBg: "bg-slate-100",  iconColor: "text-slate-700",  label: "Admin Dashboard",  right: null },
+          ].map((item, i, arr) => (
+            <Link key={item.to} to={item.to} className={`flex items-center justify-between p-4 hover:bg-gray-50 ${i < arr.length - 1 ? "border-b border-gray-50" : ""}`}>
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 ${item.iconBg} rounded-full flex items-center justify-center`}>
+                  {item.emoji ? <span className="text-xl">{item.emoji}</span> : <item.icon className={`w-5 h-5 ${item.iconColor}`} />}
+                </div>
+                <span className="font-medium text-gray-900">{item.label}</span>
               </div>
-              <span className="font-medium text-gray-900">My Orders</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-500">{orderCount} orders</span>
-              <ChevronRight className="w-4 h-4 text-gray-400" />
-            </div>
-          </Link>
-          <Link to="/rewards" className="flex items-center justify-between p-4 hover:bg-gray-50 border-b">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                <Star className="w-5 h-5 text-yellow-600 fill-yellow-400" />
+              <div className="flex items-center gap-2">
+                {item.right && <span className={`text-sm ${item.rightColor || "text-gray-500"} font-medium`}>{item.right}</span>}
+                <ChevronRight className="w-4 h-4 text-gray-400" />
               </div>
-              <span className="font-medium text-gray-900">SipRewards</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-amber-600 font-semibold">{loyalty?.points_balance?.toLocaleString() || 0} pts</span>
-              <ChevronRight className="w-4 h-4 text-gray-400" />
-            </div>
-          </Link>
-          <div className="flex items-center justify-between p-4 opacity-50">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
-                <Settings className="w-5 h-5 text-gray-600" />
-              </div>
-              <span className="font-medium text-gray-900">Settings</span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-gray-400" />
-          </div>
+            </Link>
+          ))}
         </div>
 
         {/* Legal */}
         <div className="bg-amber-50 rounded-2xl p-4">
           <p className="text-xs text-amber-800 leading-relaxed">
-            🔞 <strong>Responsible Drinking Notice:</strong> SipDash delivers alcohol only to customers 21+. Valid government-issued ID is required upon delivery. Please drink responsibly.
+            🔞 <strong>Responsible Drinking Notice:</strong> SipDash delivers alcohol only to customers 21+. Valid ID required at delivery. Please drink responsibly.
           </p>
         </div>
 
         <div className="text-center pb-2">
-          <p className="text-xs text-gray-400">SipDash v1.1 · Liquor Delivery</p>
+          <p className="text-xs text-gray-400">SipDash v2.0 · World #1 Liquor Delivery</p>
           <p className="text-xs text-gray-400 mt-0.5">Drink responsibly. Must be 21+.</p>
         </div>
       </div>
