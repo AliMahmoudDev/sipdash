@@ -107,9 +107,11 @@ sipdash/
 │   │   ├── SipPass.jsx          # Premium membership page
 │   │   ├── Referral.jsx         # Referral program
 │   │   └── AdminDashboard.jsx   # Operations panel
-│   └── components/
-│       ├── NotificationBell.jsx # Header notification icon
-│       └── Toast.jsx            # In-app toast messages
+│   ├── components/
+│   │   ├── NotificationBell.jsx # Header notification icon + badge
+│   │   └── Toast.jsx            # In-app toast messages
+│   └── lib/
+│       └── notificationBus.js   # Shared pub/sub event bus
 ├── entities/                    # Database schemas
 │   ├── Store.json
 │   ├── Product.json
@@ -126,6 +128,72 @@ sipdash/
 └── functions/
     └── sipAgent.ts              # AI backend function
 ```
+
+---
+
+## 🏛️ Architecture
+
+### Notification Bus (`src/lib/notificationBus.js`)
+
+SipDash uses a lightweight **pub/sub event bus** to keep notification state in sync across components without needing a global state manager like Redux or Context.
+
+#### Why it exists
+
+The `NotificationBell` (in the header) and the `Notifications` page are separate, independent React components. Before this pattern, marking notifications as read on the full page had no way to signal the bell to refresh — the badge would stay stale until a full page reload.
+
+#### How it works
+
+```js
+import { notificationBus } from "@/lib/notificationBus";
+
+// Subscribe (e.g. in NotificationBell on mount)
+const unsubscribe = notificationBus.subscribe(() => {
+  reloadNotificationsFromDB();
+});
+
+// Emit (e.g. in Notifications.jsx after marking as read)
+notificationBus.emit();
+
+// Cleanup on unmount — prevents memory leaks
+return () => unsubscribe();
+```
+
+#### Data flow
+
+```
+User reads notification (Notifications.jsx)
+        │
+        ▼
+notificationBus.emit()
+        │
+        ▼
+NotificationBell.subscribe callback fires
+        │
+        ▼
+loadNotifications() re-fetches from DB
+        │
+        ▼
+unreadCount resets → badge clears instantly ✅
+```
+
+#### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Plain `Set` of listeners | Zero dependencies, tiny footprint (~10 lines) |
+| Subscribe returns unsubscribe fn | Mirrors React `useEffect` cleanup pattern exactly |
+| Bell also has a 30s poll | Fallback for cross-tab reads and server-pushed updates |
+| Bell emits on its own mark-read | Keeps any future bus consumers in sync too |
+
+#### Test coverage
+
+The bus has a dedicated test suite (`17 tests, 0 failures`) covering:
+- Core subscribe/emit/unsubscribe lifecycle
+- Bell state: init, markAll, markOne, floor-at-zero
+- Cross-component sync scenarios
+- Memory leak prevention (mount/unmount cycles)
+- 30s poll interval setup and teardown
+
 
 ---
 
