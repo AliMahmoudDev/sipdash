@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Order } from "@/api/entities";
 import { ArrowLeft, Phone, MapPin, Clock, CheckCircle, Package, Truck, Star, Navigation } from "lucide-react";
+import { PushNotifs } from "@/lib/pushNotifications";
 
 const STATUS_STEPS = ["Confirmed", "Preparing", "Out for Delivery", "Delivered"];
 
@@ -131,7 +132,14 @@ export default function OrderTracking() {
   const loadOrder = async () => {
     try {
       const o = await Order.get(id);
-      setOrder(o);
+      // Fire push notification if status changed
+      setOrder(prev => {
+        if (prev && prev.status !== o.status) {
+          if (o.status === "Out for Delivery") PushNotifs.outForDelivery(o.driver_name, o.store_name);
+          if (o.status === "Delivered") PushNotifs.delivered(o.store_name);
+        }
+        return o;
+      });
     } catch (e) { console.error(e); }
     setLoading(false);
   };

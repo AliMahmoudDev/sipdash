@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "./lib/themeContext";
 import Home from "./pages/Home";
@@ -14,12 +15,16 @@ import SipPass from "./pages/SipPass";
 import Referral from "./pages/Referral";
 import AdminDashboard from "./pages/AdminDashboard";
 import ToastContainer from "./components/Toast";
+import PushPrompt from "./components/PushPrompt";
+import { registerServiceWorker } from "./lib/pushNotifications";
 
 export default function App() {
+  useEffect(() => { registerServiceWorker(); }, []);
   return (
     <ThemeProvider>
       <Router>
         <ToastContainer />
+        <PushPrompt />
         <Routes>
           <Route path="/"                element={<Home />} />
           <Route path="/store/:storeId"  element={<StoreDetail />} />

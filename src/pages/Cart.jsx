@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { CartItem, User, Order, LoyaltyAccount, LoyaltyTransaction, Notification, Store } from "@/api/entities";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Trash2, Plus, Minus, ShoppingBag, Star, Store as StoreIcon, AlertTriangle, Package } from "lucide-react";
+import { PushNotifs } from "@/lib/pushNotifications";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -424,6 +425,7 @@ export default function Cart() {
           order_id: order.id,
           link: `/order/${order.id}`,
         });
+        await PushNotifs.orderConfirmed(storeName);
       }
 
       await handleLoyalty(orderIds);
