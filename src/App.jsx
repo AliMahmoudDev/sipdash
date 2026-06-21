@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { ThemeProvider } from "./lib/themeContext";
 import Home from "./pages/Home";
 import StoreDetail from "./pages/StoreDetail";
 import Cart from "./pages/Cart";
@@ -16,25 +17,27 @@ import ToastContainer from "./components/Toast";
 
 export default function App() {
   return (
-    <Router>
-      <ToastContainer />
-      <Routes>
-        <Route path="/"                element={<Home />} />
-        <Route path="/store/:storeId"  element={<StoreDetail />} />
-        <Route path="/cart"            element={<Cart />} />
-        <Route path="/order/:orderId"  element={<OrderTracking />} />
-        <Route path="/orders"          element={<Orders />} />
-        <Route path="/account"         element={<Account />} />
-        <Route path="/rewards"         element={<Rewards />} />
-        <Route path="/notifications"   element={<Notifications />} />
-        <Route path="/sipbot"          element={<SipBot />} />
-        <Route path="/drink-finder"    element={<SipBot />} />
-        <Route path="/party-planner"   element={<PartyPlanner />} />
-        <Route path="/sippass"         element={<SipPass />} />
-        <Route path="/referral"        element={<Referral />} />
-        <Route path="/admin"           element={<AdminDashboard />} />
-        <Route path="*"                element={<Navigate to="/" replace />} />
-      </Routes>
-    </Router>
+    <ThemeProvider>
+      <Router>
+        <ToastContainer />
+        <Routes>
+          <Route path="/"                element={<Home />} />
+          <Route path="/store/:storeId"  element={<StoreDetail />} />
+          <Route path="/cart"            element={<Cart />} />
+          <Route path="/order/:orderId"  element={<OrderTracking />} />
+          <Route path="/orders"          element={<Orders />} />
+          <Route path="/account"         element={<Account />} />
+          <Route path="/rewards"         element={<Rewards />} />
+          <Route path="/notifications"   element={<Notifications />} />
+          <Route path="/sipbot"          element={<SipBot />} />
+          <Route path="/drink-finder"    element={<SipBot />} />
+          <Route path="/party-planner"   element={<PartyPlanner />} />
+          <Route path="/sippass"         element={<SipPass />} />
+          <Route path="/referral"        element={<Referral />} />
+          <Route path="/admin"           element={<AdminDashboard />} />
+          <Route path="*"                element={<Navigate to="/" replace />} />
+        </Routes>
+      </Router>
+    </ThemeProvider>
   );
 }

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { User, Order, LoyaltyAccount } from "@/api/entities";
 import { Link } from "react-router-dom";
 import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard } from "lucide-react";
+import { useTheme } from "@/lib/themeContext";
+import { Moon, Sun } from "lucide-react";
 
 const TIER_STYLES = {
   Bronze: { emoji: "🥉", color: "from-amber-700 to-amber-500", bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
@@ -10,6 +12,7 @@ const TIER_STYLES = {
 };
 
 export default function Account() {
+  const { dark, toggle } = useTheme();
   const [user, setUser] = useState(null);
   const [orderCount, setOrderCount] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
@@ -133,6 +136,27 @@ export default function Account() {
               </div>
             </Link>
           ))}
+        </div>
+
+        {/* Dark Mode Toggle */}
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          <button
+            onClick={toggle}
+            className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${dark ? "bg-indigo-100" : "bg-amber-100"}`}>
+                {dark ? <Moon className="w-5 h-5 text-indigo-600" /> : <Sun className="w-5 h-5 text-amber-600" />}
+              </div>
+              <div className="text-left">
+                <span className="font-medium text-gray-900">Dark Mode</span>
+                <p className="text-xs text-gray-400">{dark ? "On — tap to switch to light" : "Off — tap to switch to dark"}</p>
+              </div>
+            </div>
+            <div className={`w-12 h-6 rounded-full transition-colors ${dark ? "bg-indigo-600" : "bg-gray-200"} relative`}>
+              <div className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${dark ? "translate-x-7" : "translate-x-1"}`} />
+            </div>
+          </button>
         </div>
 
         {/* Legal */}
