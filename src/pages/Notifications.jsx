@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Notification, User } from "@/api/entities";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, ArrowLeft, Star, ShoppingBag, TrendingUp, Gift, Megaphone, CheckCheck, Trash2 } from "lucide-react";
+import { notificationBus } from "@/lib/notificationBus";
 
 const TYPE_CONFIG = {
   points_earned:   { icon: Star,        bg: "bg-amber-100",  iconColor: "text-amber-600",  label: "Points Earned"   },
@@ -44,11 +45,13 @@ export default function Notifications() {
     const unread = notifications.filter(n => !n.is_read);
     await Promise.all(unread.map(n => Notification.update(n.id, { is_read: true })));
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    notificationBus.emit(); // signal the bell to clear its badge
   };
 
   const markRead = async (id) => {
     await Notification.update(id, { is_read: true });
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+    notificationBus.emit(); // signal the bell to clear its badge
   };
 
   const deleteNotif = async (id, e) => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Notification, User } from "@/api/entities";
 import { Bell, X, Star, ShoppingBag, TrendingUp, Gift, Megaphone, CheckCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { notificationBus } from "@/lib/notificationBus";
 
 const TYPE_CONFIG = {
   points_earned:   { icon: Star,        bg: "bg-amber-100",  iconColor: "text-amber-600"  },
@@ -24,18 +25,22 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [userId, setUserId] = useState(null);
   const drawerRef = useRef(null);
 
+  // Load notifications on mount, on 30s poll, AND whenever the bus fires
   useEffect(() => {
     loadNotifications();
-    // Poll every 30s for new notifications
     const interval = setInterval(loadNotifications, 30000);
-    return () => clearInterval(interval);
+    // Subscribe to bus so Notifications page can trigger a refresh
+    const unsubscribe = notificationBus.subscribe(loadNotifications);
+    return () => {
+      clearInterval(interval);
+      unsubscribe();
+    };
   }, []);
 
+  // Close dropdown on outside click
   useEffect(() => {
-    // Close drawer on outside click
     const handler = (e) => {
       if (drawerRef.current && !drawerRef.current.contains(e.target)) {
         setOpen(false);
@@ -48,7 +53,6 @@ export default function NotificationBell() {
   const loadNotifications = async () => {
     try {
       const user = await User.me();
-      setUserId(user.id);
       const notifs = await Notification.filter({ customer_id: user.id });
       const sorted = notifs.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
       setNotifications(sorted);
@@ -61,23 +65,21 @@ export default function NotificationBell() {
     await Promise.all(unread.map(n => Notification.update(n.id, { is_read: true })));
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     setUnreadCount(0);
+    notificationBus.emit(); // keep other consumers in sync
   };
 
   const markRead = async (id) => {
     await Notification.update(id, { is_read: true });
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
     setUnreadCount(prev => Math.max(0, prev - 1));
-  };
-
-  const handleOpen = () => {
-    setOpen(o => !o);
+    notificationBus.emit();
   };
 
   return (
     <div className="relative" ref={drawerRef}>
       {/* Bell Button */}
       <button
-        onClick={handleOpen}
+        onClick={() => setOpen(o => !o)}
         className="relative w-10 h-10 flex items-center justify-center rounded-full bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors"
       >
         <Bell className={`w-5 h-5 ${unreadCount > 0 ? "text-amber-600" : "text-gray-500"}`} />
