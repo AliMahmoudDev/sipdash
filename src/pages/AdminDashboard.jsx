@@ -44,12 +44,20 @@ export default function AdminDashboard() {
     if (!next) return;
     setUpdatingOrder(order.id);
     await Order.update(order.id, { status: next });
+
+    const NOTIF_CONFIG = {
+      Preparing:          { emoji: "🍶", title: `Order being prepared 🍶`, message: "Your order is being packed up right now!" },
+      "Out for Delivery": { emoji: "🚗", title: `Out for delivery! 🚗`,    message: "Driver is on the way!" },
+      Delivered:          { emoji: "✅", title: `Order delivered! 🥂`,      message: "Your order has arrived. Enjoy!" },
+    };
+    const cfg = NOTIF_CONFIG[next] || { emoji: "📦", title: `Order ${next}`, message: "" };
+
     await Notification.create({
       customer_id: order.customer_id,
       type: "order_update",
-      title: `Order ${next} ${next === "Delivering" ? "🚗" : next === "Delivered" ? "✅" : "🍶"}`,
-      message: next === "Delivered" ? "Your order was delivered! Enjoy 🥂" : next === "Out for Delivery" ? "Driver is on the way!" : "Your order is being prepared!",
-      emoji: next === "Delivered" ? "✅" : next === "Out for Delivery" ? "🚗" : "🍶",
+      title: cfg.title,
+      message: cfg.message,
+      emoji: cfg.emoji,
       is_read: false, order_id: order.id, link: `/order/${order.id}`,
     });
     setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: next } : o));

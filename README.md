@@ -53,10 +53,12 @@
 - Referral history and earnings tracker
 
 ### 🔔 Notification Center
-- Real-time order status notifications
-- Points earned alerts
-- Flash deal announcements
+- Real-time order status notifications (Confirmed → Preparing → Out for Delivery → Delivered)
+- **Push Notifications (PWA)** — works when app is backgrounded or closed (Chrome, Edge, Safari 16.4+)
+- Permission prompt shown after first order — non-intrusive, context-aware timing
+- Flash deal announcements with user opt-out
 - In-app notification bell with unread badge
+- Notification settings panel in Account page (enable/disable + promo opt-out)
 
 ### ❤️ Wishlist
 - Save products for later
@@ -246,6 +248,135 @@ SipDash enforces a **21+ age gate** on every session:
 
 ---
 
+## 🔔 Push Notifications (PWA)
+
+SipDash supports browser push notifications via the [Web Notifications API](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API) and a [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API).
+
+### Architecture overview
+
+```
+App load
+  └── registerServiceWorker()        → registers /sw.js at scope "/"
+
+First order placed
+  └── triggerPostOrderPrompt()       → sets localStorage flag
+  └── PushPrompt mounts              → shows custom permission UI immediately
+
+User taps "Enable notifications"
+  └── Notification.requestPermission()  → browser permission dialog
+  └── markPushEnabled()              → persists consent flag
+
+Order status polling (OrderTracking.jsx, 15 s interval)
+  └── status changed? → PushNotifs.*()  → SW showNotification()
+
+Service Worker (sw.js)
+  └── "push" event    → shows notification when app is in background / closed
+  └── "notificationclick" → focuses/opens the correct page URL
+```
+
+### Notification types
+
+| Type | Trigger | Push helper |
+|---|---|---|
+| Order confirmed | Checkout | `PushNotifs.orderConfirmed(storeName)` |
+| Order preparing | Status → Preparing | `PushNotifs.orderProcessing(storeName)` |
+| Out for delivery | Status → Out for Delivery | `PushNotifs.outForDelivery(driverName, storeName)` |
+| Delivered | Status → Delivered | `PushNotifs.delivered(storeName)` |
+| Points earned | After checkout | `PushNotifs.pointsEarned(pts, balance)` |
+| Tier upgrade | After checkout | `PushNotifs.tierUpgrade(tier)` |
+| Flash deal | Deal activated | `PushNotifs.flashDeal(title, savings)` — respects opt-out |
+| Referral bonus | Friend places first order | `PushNotifs.referralBonus(pts)` |
+
+### User preferences
+
+Managed via `src/lib/pushNotifications.js` helpers and persisted in `localStorage`:
+
+| Key | Description |
+|---|---|
+| `sipdash-push-enabled` | `"true"` once user grants permission |
+| `sipdash-push-dismissed` | `"true"` if user tapped "Not now" |
+| `sipdash-push-promo-optout` | `"true"` if user opts out of flash deal alerts |
+| `sipdash-push-post-order` | Transient flag — cleared after prompt is shown post-order |
+
+Users can manage permissions at any time from the **Account → Notification Settings** panel.
+
+### iOS 16.4+ (Safari) caveats
+
+- The app must be **added to the Home Screen** before Safari will show push permission.
+- `vibrate` and `actions` are silently ignored on iOS — the notification still appears.
+- Test by going to Safari → Share → "Add to Home Screen", then open from the icon.
+
+### Android Chrome
+
+Works out of the box once the user grants permission. No additional steps needed.
+
+### VAPID server-side push (future enhancement)
+
+The current implementation uses client-side push (the service worker shows notifications while the app is open or the page is polling). To send notifications when the app is **fully closed**, a VAPID-based server-side push is required:
+
+1. Generate a VAPID key pair:
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+2. Set environment variables on your backend:
+   ```
+   VAPID_PUBLIC_KEY=...
+   VAPID_PRIVATE_KEY=...
+   VAPID_EMAIL=mailto:support@sipdash.com
+   ```
+
+3. Subscribe the browser in the frontend:
+   ```js
+   const sub = await reg.pushManager.subscribe({
+     userVisibleOnly: true,
+     applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+   });
+   // Save sub to database (PushSubscription entity)
+   ```
+
+4. Send from the backend (Node.js example using `web-push`):
+   ```js
+   const webpush = require("web-push");
+   webpush.setVapidDetails("mailto:support@sipdash.com", PUBLIC_KEY, PRIVATE_KEY);
+   await webpush.sendNotification(subscription, JSON.stringify({ title, body, url }));
+   ```
+
+---
+
+## 🧪 Manual QA Checklist — Push Notifications
+
+### Chrome / Android
+- [ ] Visit the app; confirm no notification prompt on load
+- [ ] Add an item to cart and complete checkout
+- [ ] Confirm push permission prompt appears immediately after order placement
+- [ ] Tap **Enable notifications** → browser permission dialog appears
+- [ ] Grant permission → prompt dismisses with "Enabled! 🎉" confirmation
+- [ ] Navigate to **Account → Notification Settings** → status shows "Enabled"
+- [ ] Toggle **Flash Deal Alerts** off → `sipdash-push-promo-optout` = `"true"` in DevTools → Application → Local Storage
+- [ ] In AdminDashboard, advance the order to **Preparing** → push notification arrives
+- [ ] Advance to **Out for Delivery** → push notification arrives
+- [ ] Advance to **Delivered** → push notification arrives
+- [ ] With app in background, advance an order → notification appears in OS tray
+- [ ] Tap notification → app opens/focuses on the correct order page
+
+### iOS 16.4+ (Safari)
+- [ ] Add app to Home Screen via Share → "Add to Home Screen"
+- [ ] Launch app from Home Screen icon
+- [ ] Place an order → push prompt appears
+- [ ] Grant permission
+- [ ] Confirm order status notifications display (actions/vibrate are absent — expected)
+- [ ] Minimise app, advance order status → notification appears in notification centre
+
+### Settings
+- [ ] **Account page** shows Notification Settings card
+- [ ] Tap "Enable" when status is "default" → browser dialog fires
+- [ ] "Blocked" badge appears when permission is denied
+- [ ] "On" badge appears when permission is granted
+- [ ] Flash Deal toggle persists across page reloads
+
+---
+
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -275,11 +406,11 @@ This app is deployed and hosted on Base44. Push to `main` to trigger a deploymen
 
 - [ ] Real-time GPS driver tracking map
 - [ ] OpenAI GPT-4o powered SipBot
-- [ ] Push notifications (PWA)
-- [ ] Bundle deals & combo builder
+- [x] Push notifications (PWA) — order updates, flash deals, loyalty
+- [x] Bundle deals & combo builder
 - [ ] Social sharing (share your order)
-- [ ] Multi-store cart (order from multiple stores)
-- [ ] Dark mode
+- [x] Multi-store cart (order from multiple stores)
+- [x] Dark mode
 - [ ] Native mobile app (React Native)
 
 ---

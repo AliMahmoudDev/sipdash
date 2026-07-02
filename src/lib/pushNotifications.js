@@ -66,6 +66,15 @@ export const PushNotifs = {
       actions: [{ action: "track", title: "Track Order" }],
     }),
 
+  orderProcessing: (storeName) =>
+    showPushNotification({
+      title: "Order being prepared 🍶",
+      body: `Your order from ${storeName} is being packed up right now.`,
+      url: "/orders",
+      tag: "order-processing",
+      actions: [{ action: "track", title: "Track Order" }],
+    }),
+
   outForDelivery: (driverName, storeName) =>
     showPushNotification({
       title: "Your order is on the way! 🚗",
@@ -100,14 +109,16 @@ export const PushNotifs = {
       tag: "tier-upgrade",
     }),
 
-  flashDeal: (dealTitle, savings) =>
-    showPushNotification({
+  flashDeal: (dealTitle, savings) => {
+    if (hasOptedOutOfPromo()) return Promise.resolve(false);
+    return showPushNotification({
       title: `⚡ Flash Deal: ${dealTitle}`,
       body: `Save ${savings}! Deal expires soon — grab it before it's gone.`,
       url: "/",
       tag: "flash-deal",
       actions: [{ action: "shop", title: "Shop Now" }],
-    }),
+    });
+  },
 
   bundleDeal: (bundleName, savings) =>
     showPushNotification({
@@ -141,4 +152,27 @@ export function hasEnabledPush() {
 
 export function markPushEnabled() {
   localStorage.setItem("sipdash-push-enabled", "true");
+}
+
+// ── Promotional push opt-out ──────────────────────────────────
+export function hasOptedOutOfPromo() {
+  return localStorage.getItem("sipdash-push-promo-optout") === "true";
+}
+
+export function setPromoOptOut(value) {
+  localStorage.setItem("sipdash-push-promo-optout", value ? "true" : "false");
+}
+
+// ── Post-order prompt trigger ─────────────────────────────────
+/** Call this after placing a first order to show the push prompt. */
+export function triggerPostOrderPrompt() {
+  localStorage.setItem("sipdash-push-post-order", "true");
+}
+
+export function shouldShowPostOrderPrompt() {
+  return localStorage.getItem("sipdash-push-post-order") === "true";
+}
+
+export function clearPostOrderPrompt() {
+  localStorage.removeItem("sipdash-push-post-order");
 }

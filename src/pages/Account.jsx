@@ -1,15 +1,111 @@
 import { useState, useEffect } from "react";
 import { User, Order, LoyaltyAccount } from "@/api/entities";
 import { Link } from "react-router-dom";
-import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard } from "lucide-react";
+import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard, Bell, BellOff } from "lucide-react";
 import { useTheme } from "@/lib/themeContext";
 import { Moon, Sun } from "lucide-react";
+import {
+  isPushSupported,
+  getPermissionState,
+  requestPushPermission,
+  hasEnabledPush,
+  markPushEnabled,
+  hasDismissedPrompt,
+  dismissPrompt,
+  hasOptedOutOfPromo,
+  setPromoOptOut,
+} from "@/lib/pushNotifications";
 
 const TIER_STYLES = {
   Bronze: { emoji: "🥉", color: "from-amber-700 to-amber-500", bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   Silver: { emoji: "🥈", color: "from-gray-500 to-gray-300",   bg: "bg-gray-50",  text: "text-gray-600",  border: "border-gray-200"  },
   Gold:   { emoji: "🥇", color: "from-yellow-500 to-amber-400", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200" },
 };
+
+function NotificationSettings() {
+  const [permState, setPermState] = useState(() => isPushSupported() ? getPermissionState() : "unsupported");
+  const [promoOptOut, setPromoOptOutState] = useState(hasOptedOutOfPromo);
+  const [enabling, setEnabling] = useState(false);
+
+  const handleEnable = async () => {
+    setEnabling(true);
+    const result = await requestPushPermission();
+    if (result === "granted") markPushEnabled();
+    setPermState(result);
+    setEnabling(false);
+  };
+
+  const togglePromo = () => {
+    const next = !promoOptOut;
+    setPromoOptOut(next);
+    setPromoOptOutState(next);
+  };
+
+  if (permState === "unsupported") return null;
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+      <div className="px-4 py-3 border-b border-gray-50">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">Notification Settings</p>
+      </div>
+
+      {/* Push enable / disable */}
+      <div className="flex items-center justify-between p-4 border-b border-gray-50">
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${permState === "granted" ? "bg-amber-100" : "bg-gray-100"}`}>
+            {permState === "granted"
+              ? <Bell className="w-5 h-5 text-amber-600" />
+              : <BellOff className="w-5 h-5 text-gray-400" />}
+          </div>
+          <div className="text-left">
+            <span className="font-medium text-gray-900 text-sm">Push Notifications</span>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {permState === "granted" ? "Enabled — order updates, points & deals" :
+               permState === "denied"  ? "Blocked — enable in browser settings" :
+                                          "Tap to enable order & deal alerts"}
+            </p>
+          </div>
+        </div>
+        {permState === "default" && (
+          <button
+            onClick={handleEnable}
+            disabled={enabling}
+            className="text-xs font-bold text-amber-600 hover:text-amber-800 disabled:opacity-50 px-3 py-1.5 bg-amber-50 rounded-xl"
+          >
+            {enabling ? "Enabling…" : "Enable"}
+          </button>
+        )}
+        {permState === "granted" && (
+          <span className="text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1 rounded-full">On</span>
+        )}
+        {permState === "denied" && (
+          <span className="text-xs font-bold text-red-500 bg-red-50 px-2.5 py-1 rounded-full">Blocked</span>
+        )}
+      </div>
+
+      {/* Promo opt-out (only relevant when push is granted) */}
+      {permState === "granted" && (
+        <button
+          onClick={togglePromo}
+          className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-orange-50 rounded-full flex items-center justify-center">
+              <span className="text-xl">⚡</span>
+            </div>
+            <div className="text-left">
+              <span className="font-medium text-gray-900 text-sm">Flash Deal Alerts</span>
+              <p className="text-xs text-gray-400 mt-0.5">{promoOptOut ? "Off — you won't get promo pings" : "On — get notified about flash deals"}</p>
+            </div>
+          </div>
+          <div className={`w-12 h-6 rounded-full transition-colors ${!promoOptOut ? "bg-amber-600" : "bg-gray-200"} relative flex-shrink-0`}>
+            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${!promoOptOut ? "translate-x-7" : "translate-x-1"}`} />
+          </div>
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function Account() {
   const { dark, toggle } = useTheme();
@@ -158,6 +254,9 @@ export default function Account() {
             </div>
           </button>
         </div>
+
+        {/* Notification Settings */}
+        <NotificationSettings />
 
         {/* Legal */}
         <div className="bg-amber-50 rounded-2xl p-4">

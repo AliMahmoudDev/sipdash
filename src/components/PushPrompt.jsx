@@ -8,12 +8,15 @@ import {
   dismissPrompt,
   hasEnabledPush,
   markPushEnabled,
+  shouldShowPostOrderPrompt,
+  clearPostOrderPrompt,
 } from "@/lib/pushNotifications";
 
 /**
  * Smart push permission prompt.
  * - Only shows if: push is supported, permission is "default", user hasn't dismissed.
- * - Slides up from the bottom after a 3s delay (non-intrusive).
+ * - Shows immediately when triggered after a first order (post-order flag).
+ * - Otherwise slides up from the bottom after a 3s delay (non-intrusive).
  * - Disappears permanently on "Enable" or "Not now".
  */
 export default function PushPrompt() {
@@ -27,11 +30,20 @@ export default function PushPrompt() {
     if (hasDismissedPrompt()) return;
     if (hasEnabledPush()) return;
 
-    // Delay so it doesn't pop immediately on page load
-    const t = setTimeout(() => {
+    const show = () => {
       setVisible(true);
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimateIn(true)));
-    }, 3000);
+    };
+
+    // Show immediately if triggered after the first order placement
+    if (shouldShowPostOrderPrompt()) {
+      clearPostOrderPrompt();
+      show();
+      return;
+    }
+
+    // Otherwise delay so it doesn't pop immediately on page load
+    const t = setTimeout(show, 3000);
     return () => clearTimeout(t);
   }, []);
 

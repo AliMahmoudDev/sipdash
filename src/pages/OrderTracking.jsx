@@ -135,6 +135,7 @@ export default function OrderTracking() {
       // Fire push notification if status changed
       setOrder(prev => {
         if (prev && prev.status !== o.status) {
+          if (o.status === "Preparing") PushNotifs.orderProcessing(o.store_name);
           if (o.status === "Out for Delivery") PushNotifs.outForDelivery(o.driver_name, o.store_name);
           if (o.status === "Delivered") PushNotifs.delivered(o.store_name);
         }
