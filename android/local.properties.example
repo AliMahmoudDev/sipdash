@@ -1,0 +1,12 @@
+# local.properties — machine-specific paths. DO NOT commit this file.
+# Copy this file to local.properties and fill in the values.
+
+# Android SDK location
+sdk.dir=/path/to/your/Android/Sdk
+
+# (Optional) Override signing values for local release builds.
+# Production builds should use environment variables (see APK_RELEASE.md).
+# keystorePath=../sipdash-release.keystore
+# keystorePassword=your_store_password
+# keyAlias=sipdash-key
+# keyPassword=your_key_password

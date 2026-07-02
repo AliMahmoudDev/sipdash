@@ -1,0 +1,69 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.sipdash.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.sipdash.app"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    // ── Release signing (all values read from environment variables) ──────────
+    // Set these in CI secrets or a local keystore.properties file.
+    // Never commit keystore files or passwords to the repository.
+    signingConfigs {
+        release {
+            def keystorePath  = System.getenv("KEYSTORE_PATH")       ?: project.findProperty("keystorePath")
+            def keystorePass  = System.getenv("KEYSTORE_PASSWORD")    ?: project.findProperty("keystorePassword")
+            def keyAlias      = System.getenv("KEY_ALIAS")            ?: project.findProperty("keyAlias") ?: "sipdash-key"
+            def keyPass       = System.getenv("KEY_PASSWORD")         ?: project.findProperty("keyPassword")
+
+            if (keystorePath && keystorePass && keyPass) {
+                storeFile     file(keystorePath)
+                storePassword keystorePass
+                keyAlias      keyAlias
+                keyPassword   keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig    signingConfigs.release
+            minifyEnabled    true
+            shrinkResources  true
+            proguardFiles    getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix   "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.coordinatorlayout:coordinatorlayout:1.2.0'
+    implementation 'com.google.android.material:material:1.12.0'
+}

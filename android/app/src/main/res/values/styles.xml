@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">#d97706</item>
+        <item name="colorPrimaryDark">#b45309</item>
+        <item name="colorAccent">#f59e0b</item>
+    </style>
+
+    <!-- Theme for launch screen — hides action bar during splash -->
+    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme">
+        <item name="android:background">@android:color/white</item>
+    </style>
+
+</resources>

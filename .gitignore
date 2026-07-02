@@ -1,1 +1,34 @@
 .agents/.env
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# APK output (generated artifacts)
+apk-output/
+
+# Android local configuration — contains machine-specific SDK paths
+android/local.properties
+
+# Keystore files — NEVER commit these; store in CI secrets or a password manager
+*.keystore
+*.jks
+keystore.properties
+
+# Android build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/.cxx/
+
+# Gradle wrapper JAR (fetched automatically)
+android/gradle/wrapper/gradle-wrapper.jar
+
+# IDE artifacts
+.idea/
+*.iml
+.DS_Store

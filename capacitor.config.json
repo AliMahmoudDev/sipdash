@@ -1,0 +1,27 @@
+{
+  "appId": "com.sipdash.app",
+  "appName": "SipDash",
+  "webDir": "dist",
+  "server": {
+    "url": "https://sipdash.base44.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#d97706",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#d97706"
+    }
+  }
+}

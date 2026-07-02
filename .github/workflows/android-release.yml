@@ -1,0 +1,117 @@
+name: Android Release APK
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.2.0)'
+        required: false
+        default: ''
+
+jobs:
+  build-apk:
+    name: Build & Sign Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout ─────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Java (required for Gradle / Android build tools) ───────────
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # ── 3. Set up Node.js (required for Capacitor CLI) ───────────────────────
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      # ── 4. Install npm dependencies (Capacitor CLI etc.) ────────────────────
+      - name: Install dependencies
+        run: npm install
+
+      # ── 5. Prepare dist/ directory ──────────────────────────────────────────
+      # The capacitor.config.json server.url points to the live Base44 app.
+      # A minimal dist/ placeholder is required for `cap sync` to succeed.
+      - name: Prepare web assets
+        run: |
+          mkdir -p dist
+          cat > dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>SipDash</title>
+          </head>
+          <body><p>Loading SipDash...</p></body>
+          </html>
+          HTML
+
+      # ── 6. Capacitor sync ────────────────────────────────────────────────────
+      - name: Sync Capacitor assets
+        run: npx cap sync android
+
+      # ── 7. Decode keystore from Base64 secret ───────────────────────────────
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > sipdash-release.keystore
+
+      # ── 8. Make gradlew executable ───────────────────────────────────────────
+      - name: Set gradlew permissions
+        run: chmod +x android/gradlew
+
+      # ── 9. Build release APK ─────────────────────────────────────────────────
+      - name: Build release APK
+        env:
+          KEYSTORE_PATH:     ${{ github.workspace }}/sipdash-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS:         ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD:      ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew assembleRelease \
+            -PKEYSTORE_PATH="$KEYSTORE_PATH" \
+            -PKEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
+            -PKEY_ALIAS="$KEY_ALIAS" \
+            -PKEY_PASSWORD="$KEY_PASSWORD" \
+            --no-daemon
+
+      # ── 10. Rename APK with version info ─────────────────────────────────────
+      - name: Rename and stage APK
+        run: |
+          VERSION="${{ github.event.inputs.version_name || github.ref_name }}"
+          VERSION="${VERSION#refs/tags/}"        # strip refs/tags/ prefix
+          VERSION="${VERSION:-$(date +%Y%m%d)}"  # fallback to date
+          mkdir -p apk-output
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             apk-output/sipdash-${VERSION}.apk
+          echo "APK_NAME=sipdash-${VERSION}.apk" >> "$GITHUB_ENV"
+
+      # ── 11. Upload APK as build artifact ────────────────────────────────────
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: apk-output/${{ env.APK_NAME }}
+          retention-days: 30
+
+      # ── 12. Attach APK to GitHub Release (on tag push) ──────────────────────
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apk-output/${{ env.APK_NAME }}
