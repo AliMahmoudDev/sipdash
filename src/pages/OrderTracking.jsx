@@ -119,7 +119,7 @@ function LiveMapView({ status, storeName, driverName }) {
 }
 
 export default function OrderTracking() {
-  const { id } = useParams();
+  const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -127,11 +127,11 @@ export default function OrderTracking() {
     loadOrder();
     const interval = setInterval(loadOrder, 15000);
     return () => clearInterval(interval);
-  }, [id]);
+  }, [orderId]);
 
   const loadOrder = async () => {
     try {
-      const o = await Order.get(id);
+      const o = await Order.get(orderId);
       // Fire push notification if status changed
       setOrder(prev => {
         if (prev && prev.status !== o.status) {
@@ -280,10 +280,10 @@ export default function OrderTracking() {
             {(Array.isArray(order.items) ? order.items : []).map((item, i) => (
               <div key={i} className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  {item.image && <img src={item.image} className="w-8 h-8 rounded-lg object-cover" />}
-                  <span className="text-sm text-gray-700">{item.quantity}× {item.name}</span>
+                  {item.image_url && <img src={item.image_url} className="w-8 h-8 rounded-lg object-cover" />}
+                  <span className="text-sm text-gray-700">{item.quantity}× {item.product_name}</span>
                 </div>
-                <span className="text-sm font-medium text-gray-900">${((item.price || 0) * (item.quantity || 1)).toFixed(2)}</span>
+                <span className="text-sm font-medium text-gray-900">${((item.unit_price || 0) * (item.quantity || 1)).toFixed(2)}</span>
               </div>
             ))}
             <div className="border-t border-gray-100 pt-2 mt-2 space-y-1">
