@@ -17,6 +17,10 @@ jobs:
     name: Build & Sign Release APK
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write   # needed to upload APK to GitHub Releases on tag push
+      actions: read     # read workflow metadata
+
     steps:
       # ── 1. Checkout ─────────────────────────────────────────────────────────
       - name: Checkout repository
