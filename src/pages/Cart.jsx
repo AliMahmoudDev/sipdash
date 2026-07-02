@@ -253,7 +253,7 @@ export default function Cart() {
   const [storeMap, setStoreMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(() => localStorage.getItem("sipdash-saved-address") || "");
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
@@ -373,6 +373,8 @@ export default function Cart() {
   const placeOrder = async () => {
     if (!address.trim()) { alert("Please enter a delivery address"); return; }
     if (!ageConfirmed) { alert("Please confirm you are 21 or older"); return; }
+    // Save address for future fast checkout
+    localStorage.setItem("sipdash-saved-address", address.trim());
     setPlacing(true);
     try {
       const orderIds = [];
@@ -425,7 +427,7 @@ export default function Cart() {
           order_id: order.id,
           link: `/order/${order.id}`,
         });
-        await PushNotifs.orderConfirmed(storeName);
+        await PushNotifs.orderConfirmed(storeName, order.id);
       }
 
       await handleLoyalty(orderIds);
@@ -560,7 +562,12 @@ export default function Cart() {
 
         {/* Delivery details */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 space-y-3">
-          <h3 className="font-semibold text-gray-900 text-sm">Delivery Details</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-gray-900 text-sm">Delivery Details</h3>
+            {localStorage.getItem("sipdash-saved-address") && address === localStorage.getItem("sipdash-saved-address") && (
+              <span className="text-xs text-green-600 font-medium flex items-center gap-1">✓ Saved address</span>
+            )}
+          </div>
           <Input
             placeholder="Delivery address *"
             value={address}

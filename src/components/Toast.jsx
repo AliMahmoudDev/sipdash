@@ -16,6 +16,7 @@ const TYPE_STYLES = {
   points:  "bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200 shadow-amber-100",
   tier:    "bg-gradient-to-r from-purple-50 to-pink-50 border-purple-200 shadow-purple-100",
   info:    "bg-white border-blue-200 shadow-blue-100",
+  error:   "bg-white border-red-200 shadow-red-100",
 };
 
 export default function ToastContainer() {

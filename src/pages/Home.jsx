@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react";
-import { Store, Product, FlashDeal, LoyaltyAccount } from "@/api/entities";
+import { Store, Product, FlashDeal, LoyaltyAccount, Order } from "@/api/entities";
 import { Link, useNavigate } from "react-router-dom";
-import { ShoppingCart, Search, MapPin, Star, Clock, Flame, Zap, Gift, ChevronRight, Heart, TrendingUp, Award } from "lucide-react";
+import { ShoppingCart, Search, MapPin, Star, Clock, Flame, Zap, Gift, ChevronRight, Heart, TrendingUp, Award, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { CartItem, User } from "@/api/entities";
 import NotificationBell from "@/components/NotificationBell";
+import { showToast } from "@/components/Toast";
 
 const CATEGORIES = [
   { name: "All",       emoji: "🛒", color: "bg-amber-600 text-white" },
@@ -18,6 +19,16 @@ const CATEGORIES = [
   { name: "Mixers",    emoji: "🧃", color: "bg-blue-100 text-blue-800" },
   { name: "RTD",       emoji: "🥤", color: "bg-pink-100 text-pink-800" },
 ];
+
+// Time-based suggestion context
+function getTimeContext() {
+  const h = new Date().getHours();
+  const day = new Date().getDay(); // 0=Sun, 6=Sat
+  if (day === 0 || day === 6) return { label: "Weekend Vibes 🎉", hint: "weekend" };
+  if (h >= 17 && h < 20) return { label: "Happy Hour 🍹", hint: "happy_hour" };
+  if (h >= 20) return { label: "Tonight's Picks 🌙", hint: "evening" };
+  return { label: "Popular Right Now 🔥", hint: "default" };
+}
 
 const PROMOS = [
   { bg: "from-amber-600 to-orange-500", emoji: "🥃", title: "Premium Spirits", sub: "Up to 25% off top brands", link: "/store" },
@@ -56,6 +67,9 @@ export default function Home() {
   const [promoIdx, setPromoIdx] = useState(0);
   const [loyalty, setLoyalty] = useState(null);
   const [liveOrders] = useState(Math.floor(Math.random() * 40) + 20);
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [forYouProducts, setForYouProducts] = useState([]);
+  const [reorderingId, setReorderingId] = useState(null);
 
   useEffect(() => {
     const verified = localStorage.getItem("age_verified");
@@ -79,13 +93,79 @@ export default function Home() {
     setLoading(false);
     try {
       const user = await User.me();
-      const [cart, accounts] = await Promise.all([
+      const [cart, accounts, userOrders, allProducts] = await Promise.all([
         CartItem.filter({ customer_id: user.id }),
         LoyaltyAccount.filter({ customer_id: user.id }),
+        Order.filter({ customer_id: user.id }),
+        Product.list(),
       ]);
       setCartCount(cart.reduce((s, i) => s + i.quantity, 0));
       if (accounts.length > 0) setLoyalty(accounts[0]);
+
+      // Last 3 delivered orders for Reorder shelf
+      const delivered = userOrders
+        .filter(o => o.status === "Delivered")
+        .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
+        .slice(0, 3);
+      setRecentOrders(delivered);
+
+      // For You products: deduplicate past product IDs + time-context boost
+      const pastProductIds = new Set(
+        userOrders.flatMap(o => (o.items || []).map(i => i.product_id).filter(Boolean))
+      );
+      const pastCategories = new Set(
+        userOrders.flatMap(o => (o.items || []).map(i => i.category).filter(Boolean))
+      );
+      const { hint } = getTimeContext();
+
+      const scored = allProducts.map(p => {
+        let score = 0;
+        if (pastProductIds.has(p.id)) score += 10;
+        if (pastCategories.has(p.category)) score += 5;
+        if (hint === "weekend" && ["Beer", "Spirits", "RTD"].includes(p.category)) score += 3;
+        if (hint === "happy_hour" && ["Beer", "Wine", "RTD"].includes(p.category)) score += 3;
+        if (hint === "evening" && ["Spirits", "Wine", "Champagne"].includes(p.category)) score += 3;
+        if (p.is_featured) score += 2;
+        return { ...p, _score: score };
+      });
+
+      const forYou = scored
+        .filter(p => p._score > 0)
+        .sort((a, b) => b._score - a._score)
+        .slice(0, 8);
+      setForYouProducts(forYou.length >= 3 ? forYou : scored.sort((a, b) => b._score - a._score).slice(0, 8));
     } catch {}
+  };
+
+  const handleReorder = async (e, order) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (reorderingId) return;
+    setReorderingId(order.id);
+    try {
+      const user = await User.me();
+      const items = Array.isArray(order.items) ? order.items : [];
+      await Promise.all(
+        items.map(item =>
+          CartItem.create({
+            customer_id: user.id,
+            product_id: item.product_id,
+            store_id: order.store_id,
+            product_name: item.product_name || item.name,
+            product_image: item.image_url,
+            unit_price: item.unit_price || item.price || 0,
+            quantity: item.quantity || 1,
+            category: item.category || "",
+          })
+        )
+      );
+      showToast({ emoji: "🛒", title: "Added to cart!", message: `${items.length} item${items.length !== 1 ? "s" : ""} from ${order.store_name}`, type: "success" });
+      navigate("/cart");
+    } catch (err) {
+      console.error(err);
+      showToast({ emoji: "❌", title: "Could not reorder", message: "Please try again", type: "error" });
+    }
+    setReorderingId(null);
   };
 
   const confirmAge = () => {
@@ -222,6 +302,37 @@ export default function Home() {
           ))}
         </div>
 
+        {/* Reorder Shelf */}
+        {recentOrders.length > 0 && (
+          <section className="mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-amber-600" /> Reorder
+              </h2>
+              <Link to="/orders" className="text-xs text-amber-600 font-semibold">All orders →</Link>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+              {recentOrders.map(order => (
+                <div key={order.id} className="flex-shrink-0 w-56 bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
+                  <p className="font-bold text-gray-900 text-sm line-clamp-1">{order.store_name || "Order"}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                    {(order.items || []).map(i => `${i.quantity}× ${i.product_name || i.name}`).join(", ")}
+                  </p>
+                  <p className="text-xs text-gray-400 mt-1">${order.total?.toFixed(2)}</p>
+                  <button
+                    onClick={e => handleReorder(e, order)}
+                    disabled={reorderingId === order.id}
+                    className="mt-2 w-full bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold py-1.5 rounded-xl transition-colors flex items-center justify-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    {reorderingId === order.id ? "Adding…" : "Buy Again"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Flash Deals */}
         {flashDeals.length > 0 && (
           <section id="flash-deals" className="mb-6">
@@ -288,31 +399,89 @@ export default function Home() {
               <span className="text-xs text-amber-600 font-semibold">See all →</span>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-              {featuredProducts.map(product => (
-                <Link key={product.id} to={`/store/${product.store_id}`}
-                  className="flex-shrink-0 w-40 bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all hover:-translate-y-0.5"
-                >
-                  <div className="relative h-28 overflow-hidden bg-gray-50">
-                    <img src={product.image_url} alt={product.name} className="w-full h-full object-cover"
-                      onError={e => { e.target.src = "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=300"; }} />
-                    <button className="absolute top-2 right-2 w-7 h-7 bg-white rounded-full flex items-center justify-center shadow-sm">
-                      <Heart className="w-3.5 h-3.5 text-gray-400" />
-                    </button>
-                    {product.abv && (
-                      <div className="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded-md font-medium">
-                        {product.abv}% ABV
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <p className="text-xs font-bold text-gray-900 leading-tight line-clamp-2">{product.name}</p>
-                    <p className="text-amber-700 font-black text-sm mt-1">${product.price?.toFixed(2)}</p>
-                    <div className="flex items-center gap-1 mt-1">
-                      {[1,2,3,4,5].map(s => <Star key={s} className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />)}
+              {featuredProducts.map(product => {
+                const ppOz = product.size_oz && product.price ? (product.price / product.size_oz).toFixed(2) : null;
+                const isLowStock = product.stock_count != null && product.stock_count <= 5;
+                return (
+                  <Link key={product.id} to={`/store/${product.store_id}`}
+                    className="flex-shrink-0 w-40 bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all hover:-translate-y-0.5"
+                  >
+                    <div className="relative h-28 overflow-hidden bg-gray-50">
+                      <img src={product.image_url} alt={product.name} className="w-full h-full object-cover"
+                        onError={e => { e.target.src = "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=300"; }} />
+                      <button className="absolute top-2 right-2 w-7 h-7 bg-white rounded-full flex items-center justify-center shadow-sm">
+                        <Heart className="w-3.5 h-3.5 text-gray-400" />
+                      </button>
+                      {product.abv && (
+                        <div className="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded-md font-medium">
+                          {product.abv}% ABV
+                        </div>
+                      )}
+                      {isLowStock && (
+                        <div className="absolute top-2 left-2 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-md font-bold">
+                          Only {product.stock_count} left
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </Link>
-              ))}
+                    <div className="p-3">
+                      <p className="text-xs font-bold text-gray-900 leading-tight line-clamp-2">{product.name}</p>
+                      <p className="text-amber-700 font-black text-sm mt-1">${product.price?.toFixed(2)}</p>
+                      {ppOz && (
+                        <p className="text-xs text-green-600 font-semibold mt-0.5 flex items-center gap-0.5">
+                          💰 ${ppOz}/oz
+                        </p>
+                      )}
+                      <div className="flex items-center gap-1 mt-1">
+                        {[1,2,3,4,5].map(s => <Star key={s} className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />)}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* For You Shelf */}
+        {forYouProducts.length > 0 && (
+          <section className="mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-purple-500" /> {getTimeContext().label}
+              </h2>
+              <span className="text-xs text-purple-600 font-semibold">For You</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+              {forYouProducts.map(product => {
+                const ppOz = product.size_oz && product.price ? (product.price / product.size_oz).toFixed(2) : null;
+                const isLowStock = product.stock_count != null && product.stock_count <= 5;
+                return (
+                  <Link key={product.id} to={`/store/${product.store_id}`}
+                    className="flex-shrink-0 w-40 bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all hover:-translate-y-0.5 border border-purple-50"
+                  >
+                    <div className="relative h-28 overflow-hidden bg-gray-50">
+                      <img src={product.image_url} alt={product.name} className="w-full h-full object-cover"
+                        onError={e => { e.target.src = "https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=300"; }} />
+                      <div className="absolute top-2 left-2 bg-purple-600/90 text-white text-xs px-1.5 py-0.5 rounded-md font-bold">
+                        For You
+                      </div>
+                      {isLowStock && (
+                        <div className="absolute bottom-2 left-2 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-md font-bold">
+                          Low stock
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <p className="text-xs font-bold text-gray-900 leading-tight line-clamp-2">{product.name}</p>
+                      <p className="text-amber-700 font-black text-sm mt-1">${product.price?.toFixed(2)}</p>
+                      {ppOz && (
+                        <p className="text-xs text-green-600 font-semibold mt-0.5">💰 ${ppOz}/oz</p>
+                      )}
+                      <p className="text-xs text-purple-500 font-medium mt-0.5">{product.category}</p>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         )}
@@ -363,6 +532,7 @@ export default function Home() {
                       )}
                       <div className="absolute top-3 left-3 flex gap-2">
                         {store.is_open && <span className="bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full">● Open</span>}
+                       {store.is_popular && <span className="bg-amber-500 text-white text-xs font-bold px-2 py-1 rounded-full">🔥 Popular nearby</span>}
                       </div>
                       <div className="absolute bottom-3 left-3 right-3">
                         <h3 className="font-black text-white text-lg">{store.name}</h3>

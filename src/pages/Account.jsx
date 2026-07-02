@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { User, Order, LoyaltyAccount } from "@/api/entities";
 import { Link } from "react-router-dom";
-import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard } from "lucide-react";
+import { Package, Settings, ChevronRight, Shield, Star, Crown, Gift, Users, LayoutDashboard, Bell } from "lucide-react";
 import { useTheme } from "@/lib/themeContext";
 import { Moon, Sun } from "lucide-react";
 
@@ -116,12 +116,13 @@ export default function Account() {
         {/* Menu */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
           {[
-            { to: "/orders",        icon: Package,         iconBg: "bg-amber-100",  iconColor: "text-amber-700",  label: "My Orders",        right: `${orderCount} orders` },
-            { to: "/rewards",       icon: Star,            iconBg: "bg-yellow-100", iconColor: "text-yellow-600", label: "SipRewards",       right: `${loyalty?.points_balance?.toLocaleString() || 0} pts`, rightColor: "text-amber-600" },
-            { to: "/referral",      icon: Gift,            iconBg: "bg-green-100",  iconColor: "text-green-600",  label: "Refer & Earn",     right: "+250 pts/friend" },
-            { to: "/party-planner", icon: Users,           iconBg: "bg-pink-100",   iconColor: "text-pink-600",   label: "Party Planner",    right: null },
-            { to: "/sipbot",        icon: null,            iconBg: "bg-indigo-100", iconColor: "",                label: "SipBot AI",        right: null, emoji: "🤖" },
-            { to: "/admin",         icon: LayoutDashboard, iconBg: "bg-slate-100",  iconColor: "text-slate-700",  label: "Admin Dashboard",  right: null },
+            { to: "/orders",                 icon: Package,         iconBg: "bg-amber-100",  iconColor: "text-amber-700",  label: "My Orders",          right: `${orderCount} orders` },
+            { to: "/rewards",               icon: Star,            iconBg: "bg-yellow-100", iconColor: "text-yellow-600", label: "SipRewards",         right: `${loyalty?.points_balance?.toLocaleString() || 0} pts`, rightColor: "text-amber-600" },
+            { to: "/referral",              icon: Gift,            iconBg: "bg-green-100",  iconColor: "text-green-600",  label: "Refer & Earn",       right: "+250 pts/friend" },
+            { to: "/party-planner",         icon: Users,           iconBg: "bg-pink-100",   iconColor: "text-pink-600",   label: "Party Planner",      right: null },
+            { to: "/sipbot",                icon: null,            iconBg: "bg-indigo-100", iconColor: "",                label: "SipBot AI",          right: null, emoji: "🤖" },
+            { to: "/notification-settings", icon: Bell,            iconBg: "bg-sky-100",    iconColor: "text-sky-600",    label: "Notifications",      right: null },
+            { to: "/admin",                 icon: LayoutDashboard, iconBg: "bg-slate-100",  iconColor: "text-slate-700",  label: "Admin Dashboard",    right: null },
           ].map((item, i, arr) => (
             <Link key={item.to} to={item.to} className={`flex items-center justify-between p-4 hover:bg-gray-50 ${i < arr.length - 1 ? "border-b border-gray-50" : ""}`}>
               <div className="flex items-center gap-3">

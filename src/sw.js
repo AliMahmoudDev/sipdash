@@ -55,7 +55,18 @@ self.addEventListener("push", (event) => {
 // ── Notification click ───────────────────────────────────────
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || "/";
+  // Resolve URL: action-specific overrides take precedence, then fallback to notification data URL
+  const actionUrls = {
+    track:   event.notification.data?.url || "/orders",
+    reorder: event.notification.data?.url || "/orders",
+    rewards: "/rewards",
+    order:   "/",
+    shop:    "/",
+  };
+  const url = (event.action && actionUrls[event.action])
+    || event.notification.data?.url
+    || "/";
+
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       const existing = windowClients.find((c) => c.url.includes(self.location.origin) && "focus" in c);

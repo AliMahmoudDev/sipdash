@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Order, User } from "@/api/entities";
-import { Link } from "react-router-dom";
-import { Clock, ChevronRight, Package } from "lucide-react";
+import { Order, User, CartItem } from "@/api/entities";
+import { Link, useNavigate } from "react-router-dom";
+import { Clock, ChevronRight, Package, RotateCcw } from "lucide-react";
+import { showToast } from "@/components/Toast";
 
 const STATUS_COLORS = {
   "Pending": "bg-yellow-100 text-yellow-800",
@@ -13,8 +14,10 @@ const STATUS_COLORS = {
 };
 
 export default function Orders() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reordering, setReordering] = useState(null);
 
   useEffect(() => {
     loadOrders();
@@ -27,6 +30,37 @@ export default function Orders() {
       setOrders(data.sort((a, b) => new Date(b.created_date) - new Date(a.created_date)));
     } catch (e) { console.error(e); }
     setLoading(false);
+  };
+
+  const buyAgain = async (e, order) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (reordering) return;
+    setReordering(order.id);
+    try {
+      const user = await User.me();
+      const items = Array.isArray(order.items) ? order.items : [];
+      await Promise.all(
+        items.map(item =>
+          CartItem.create({
+            customer_id: user.id,
+            product_id: item.product_id,
+            store_id: order.store_id,
+            product_name: item.product_name || item.name,
+            product_image: item.image_url,
+            unit_price: item.unit_price || item.price || 0,
+            quantity: item.quantity || 1,
+            category: item.category || "",
+          })
+        )
+      );
+      showToast({ emoji: "🛒", title: "Added to cart!", message: `${items.length} item${items.length !== 1 ? "s" : ""} from ${order.store_name}`, type: "success" });
+      navigate("/cart");
+    } catch (err) {
+      console.error(err);
+      showToast({ emoji: "❌", title: "Could not reorder", message: "Please try again", type: "error" });
+    }
+    setReordering(null);
   };
 
   const formatDate = (d) => {
@@ -89,6 +123,18 @@ export default function Orders() {
                     <div className="mt-2 bg-amber-50 rounded-xl p-2 text-xs text-amber-700 font-medium flex items-center gap-1">
                       <span className="animate-pulse">•</span>
                       <span>Tap to track your order</span>
+                    </div>
+                  )}
+                  {order.status === "Delivered" && (
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        onClick={e => buyAgain(e, order)}
+                        disabled={reordering === order.id}
+                        className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition-colors"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        {reordering === order.id ? "Adding…" : "Buy Again"}
+                      </button>
                     </div>
                   )}
                 </div>
