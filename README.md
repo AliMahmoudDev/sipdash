@@ -269,6 +269,9 @@ npm run dev
 ### Deployment
 This app is deployed and hosted on Base44. Push to `main` to trigger a deployment.
 
+### Android APK release
+For the Android release wrapper, signing configuration, CI artifact workflow, and verification steps, see [`APK_RELEASE.md`](./APK_RELEASE.md).
+
 ---
 
 ## 🛣️ Roadmap
