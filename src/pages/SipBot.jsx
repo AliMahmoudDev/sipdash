@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Mic, RotateCcw, Zap, ShoppingCart } from "lucide-react";
-import { CartItem, User, Store, Product } from "@/api/entities";
+import { base44 } from "@/api/base44Client";
 
 const QUICK_PROMPTS = [
   { text: "What's good for a party of 10?", emoji: "🎉" },
@@ -83,18 +83,56 @@ export default function SipBot() {
     setInput("");
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-    setMessages(prev => [...prev, { role: "user", content: userMsg, time }]);
+    const updatedMessages = [...messages, { role: "user", content: userMsg, time }];
+    setMessages(updatedMessages);
     setLoading(true);
 
-    // Try backend AI, fallback to local responses
-    await new Promise(r => setTimeout(r, 800));
-    const reply = getBotResponse(userMsg);
-    setMessages(prev => [...prev, {
-      role: "assistant",
-      content: reply,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    }]);
-    setLoading(false);
+    // Build conversation history for the API (user/assistant turns only)
+    const history = updatedMessages
+      .filter(m => m.role === "user" || m.role === "assistant")
+      .map(m => ({ role: m.role, content: m.content }));
+
+    try {
+      const response = await base44.functions.fetch("/sipAgent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history, mode: "chat" }),
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.body) throw new Error("No response body");
+
+      const replyTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      // Add empty assistant placeholder, then stream content into it
+      setMessages(prev => [...prev, { role: "assistant", content: "", time: replyTime }]);
+      setLoading(false);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let content = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        content += decoder.decode(value, { stream: true });
+        setMessages(prev => {
+          const msgs = [...prev];
+          msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], content };
+          return msgs;
+        });
+      }
+    } catch (err) {
+      console.error("SipBot API error:", err);
+      // Fallback to rule-based responses if API is unavailable
+      const reply = getBotResponse(userMsg);
+      setMessages(prev => [...prev, {
+        role: "assistant",
+        content: reply,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      }]);
+      setLoading(false);
+    }
   };
 
   const clearChat = () => {
