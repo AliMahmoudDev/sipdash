@@ -41,7 +41,7 @@ keytool -genkeypair \
 ## Build a signed release APK
 
 ```bash
-cd /home/runner/work/sipdash/sipdash
+cd /path/to/sipdash
 chmod +x scripts/build-android-release.sh scripts/verify-android-apk.sh
 ./scripts/build-android-release.sh
 ```
@@ -49,7 +49,7 @@ chmod +x scripts/build-android-release.sh scripts/verify-android-apk.sh
 The release APK is generated at:
 
 ```bash
-/home/runner/work/sipdash/sipdash/android/app/build/outputs/apk/release/app-release.apk
+android/app/build/outputs/apk/release/app-release.apk
 ```
 
 ## Verify the signed APK

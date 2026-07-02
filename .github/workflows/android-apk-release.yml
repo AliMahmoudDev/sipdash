@@ -12,6 +12,9 @@ on:
       - "scripts/verify-android-apk.sh"
       - "APK_RELEASE.md"
 
+permissions:
+  contents: read
+
 jobs:
   build-release:
     runs-on: ubuntu-latest
