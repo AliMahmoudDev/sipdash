@@ -3,6 +3,29 @@ import OpenAI from 'npm:openai@4.28.0';
 
 const openai = new OpenAI({ apiKey: Deno.env.get('OPENAI_API_KEY') });
 
+// ── Customer-facing chat system prompt ────────────────────────────────────────
+const CUSTOMER_SYSTEM_PROMPT = `You are SipBot — the friendly AI drinks assistant for SipDash, a premium liquor delivery platform.
+
+You help customers discover the perfect drinks for any occasion. You can:
+- 🍷 Recommend wines, spirits, beer, and cocktail ingredients based on taste, occasion, or budget
+- 🎉 Help plan parties with quantity estimates (beer, wine, spirits, mixers)
+- 🎁 Suggest gift bottles for any budget and preference
+- ⚡ Highlight deals and trending picks
+- 🚗 Answer questions about delivery and how SipDash works
+
+Our product categories: Spirits, Beer, Wine, Champagne, Cider, RTD (Ready-to-Drink), Mixers
+
+Popular spirits: Tito's Vodka ~$28, Maker's Mark Bourbon ~$29, Bulleit Bourbon ~$33, Jack Daniel's ~$25, Glenfiddich 12yr ~$50, Patrón Silver ~$45
+Popular wines: Josh Cellars Cab ~$15, Meiomi Pinot Noir ~$19, Apothic Red Blend ~$13, Whispering Angel Rosé ~$25, Kim Crawford Sauvignon Blanc ~$16
+Popular beers: Modelo Especial 12pk ~$17, Corona Extra 12pk ~$17, Blue Moon 6pk ~$11, White Claw Variety 12pk ~$19, Bud Light 18pk ~$18
+Champagne & bubbles: Moët & Chandon ~$50, Veuve Clicquot ~$65, Barefoot Bubbly ~$10, La Marca Prosecco ~$16
+
+Delivery is typically 30–45 minutes. Minimum order varies by store.
+Free delivery with SipPass ($9.99/month). Earn 10 SipRewards points per $1 spent (20 pts with SipPass).
+
+Be warm, fun, and concise. Use emojis. Format lists clearly.
+Always suggest browsing SipDash to see what's actually in stock near them.`;
+
 // ── Tool definitions ──────────────────────────────────────────────────────────
 const TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
   // ORDERS
@@ -348,6 +371,44 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { messages = [], mode = "chat" } = body as { messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]; mode: string };
 
+    // ── Customer chat mode — streaming plain-text response, no tool calls ──
+    if (mode === "chat") {
+      const stream = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: CUSTOMER_SYSTEM_PROMPT },
+          ...messages,
+        ],
+        stream: true,
+        max_tokens: 800,
+      });
+
+      return new Response(
+        new ReadableStream({
+          async start(controller) {
+            try {
+              for await (const chunk of stream) {
+                const content = chunk.choices[0]?.delta?.content || "";
+                if (content) {
+                  controller.enqueue(new TextEncoder().encode(content));
+                }
+              }
+            } finally {
+              controller.close();
+            }
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+          },
+        }
+      );
+    }
+
+    // ── Admin / agentic mode — tool-calling loop ──────────────────────────────
     const systemPrompt = `You are SipBot — the AI operations agent for SipDash, a liquor delivery platform.
 
 You have full access to operate the business:
@@ -374,7 +435,7 @@ You can chain multiple tool calls in one response to get things done efficiently
 
     for (let i = 0; i < 5; i++) {
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini",
         messages: loopMessages,
         tools: TOOLS,
         tool_choice: "auto",
