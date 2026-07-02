@@ -6,11 +6,11 @@ const SW_PATH = "/sw.js";
 
 // ── Notification topic definitions ───────────────────────────
 export const TOPICS = {
-  ORDER_UPDATES:    { id: "order_updates",    label: "Order Updates",      desc: "Confirmations, tracking, and delivery status" },
-  DEALS:            { id: "deals",            label: "Deals & Promos",     desc: "Flash deals, bundle offers, and personalized promos" },
-  BACK_IN_STOCK:    { id: "back_in_stock",    label: "Back in Stock",      desc: "Get notified when out-of-stock items return" },
-  REWARDS:          { id: "rewards",          label: "SipRewards",         desc: "Points, tier upgrades, and loyalty perks" },
-  REORDER:          { id: "reorder",          label: "Reorder Reminders",  desc: "Quick reorder nudges based on your history" },
+  ORDER_UPDATES:    { id: "order_updates",    label: "Order Updates",      desc: "Confirmations, tracking, and delivery status",          bypassQuietHours: true  },
+  DEALS:            { id: "deals",            label: "Deals & Promos",     desc: "Flash deals, bundle offers, and personalized promos",   bypassQuietHours: false },
+  BACK_IN_STOCK:    { id: "back_in_stock",    label: "Back in Stock",      desc: "Get notified when out-of-stock items return",           bypassQuietHours: false },
+  REWARDS:          { id: "rewards",          label: "SipRewards",         desc: "Points, tier upgrades, and loyalty perks",              bypassQuietHours: false },
+  REORDER:          { id: "reorder",          label: "Reorder Reminders",  desc: "Quick reorder nudges based on your history",           bypassQuietHours: false },
 };
 
 export const DEFAULT_TOPIC_PREFS = {
@@ -71,7 +71,7 @@ export function isQuietHours() {
 
 // ── Frequency cap helpers ─────────────────────────────────────
 // Default: max 3 promo/reorder notifications per 24 hours
-const FREQ_CAP_TOPICS = new Set(["deals", "reorder", "back_in_stock"]);
+const FREQ_CAP_TOPICS = new Set([TOPICS.DEALS.id, TOPICS.REORDER.id, TOPICS.BACK_IN_STOCK.id]);
 const FREQ_CAP_MAX = 3;
 const FREQ_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -103,8 +103,8 @@ function recordSend(topicId) {
 // ── Guarded notification dispatch ────────────────────────────
 async function guardedNotification(topicId, notifOptions) {
   if (!isTopicEnabled(topicId)) return false;
-  // Order updates bypass quiet hours (they are time-critical)
-  if (topicId !== "order_updates" && isQuietHours()) return false;
+  const topic = Object.values(TOPICS).find(t => t.id === topicId);
+  if (!topic?.bypassQuietHours && isQuietHours()) return false;
   if (!checkFrequencyCap(topicId)) return false;
   const result = await showPushNotification(notifOptions);
   if (result) recordSend(topicId);

@@ -138,8 +138,9 @@ export default function OrderTracking() {
           if (o.status === "Out for Delivery") PushNotifs.outForDelivery(o.driver_name, o.store_name, o.id);
           if (o.status === "Delivered") {
             PushNotifs.delivered(o.store_name, o.id);
-            // Post-delivery loyalty nudge (fire-and-forget)
-            setTimeout(() => PushNotifs.loyaltyNudge(), 30000);
+            // Post-delivery loyalty nudge after a short delay
+            const POST_DELIVERY_LOYALTY_DELAY_MS = 30_000;
+            setTimeout(() => PushNotifs.loyaltyNudge(), POST_DELIVERY_LOYALTY_DELAY_MS);
           }
         }
         return o;

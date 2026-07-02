@@ -12,6 +12,8 @@ import {
   requestPushPermission,
 } from "@/lib/pushNotifications";
 
+const USER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export default function NotificationSettings() {
   const [topicPrefs, setTopicPrefs] = useState(getTopicPreferences());
   const [quietHours, setQH] = useState(getQuietHours());
@@ -111,11 +113,11 @@ export default function NotificationSettings() {
               <div className="flex-1 pr-3">
                 <p className="font-medium text-gray-900 text-sm">{topic.label}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{topic.desc}</p>
-                {topic.id === "deals" && (
+                {topic.id === TOPICS.DEALS.id || topic.id === TOPICS.REORDER.id || topic.id === TOPICS.BACK_IN_STOCK.id ? (
                   <p className="text-xs text-amber-600 mt-0.5">Max 3 per day · frequency capped</p>
-                )}
-                {topic.id === "reorder" && (
-                  <p className="text-xs text-amber-600 mt-0.5">Max 3 per day · frequency capped</p>
+                ) : null}
+                {topic.bypassQuietHours && (
+                  <p className="text-xs text-blue-500 mt-0.5">Always delivered · bypasses quiet hours</p>
                 )}
               </div>
               <button
@@ -191,7 +193,7 @@ export default function NotificationSettings() {
                 </div>
               </div>
               <p className="text-xs text-gray-400">
-                Tip: Cross-midnight ranges work (e.g., 22:00 – 08:00 means 10 PM to 8 AM). Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                Tip: Cross-midnight ranges work (e.g., 22:00 – 08:00 means 10 PM to 8 AM). Timezone: {USER_TIMEZONE}
               </p>
             </div>
           )}

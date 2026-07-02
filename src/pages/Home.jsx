@@ -129,11 +129,9 @@ export default function Home() {
         return { ...p, _score: score };
       });
 
-      const forYou = scored
-        .filter(p => p._score > 0)
-        .sort((a, b) => b._score - a._score)
-        .slice(0, 8);
-      setForYouProducts(forYou.length >= 3 ? forYou : scored.sort((a, b) => b._score - a._score).slice(0, 8));
+      const sortedScored = scored.sort((a, b) => b._score - a._score);
+      const forYou = sortedScored.filter(p => p._score > 0).slice(0, 8);
+      setForYouProducts(forYou.length >= 3 ? forYou : sortedScored.slice(0, 8));
     } catch {}
   };
 
