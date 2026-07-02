@@ -84,21 +84,24 @@ export default function SipBot() {
     setInput("");
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-    const updatedMessages = [...messages, { role: "user", content: userMsg, time }];
-    setMessages(updatedMessages);
+    let historyForBackend;
+    setMessages(prev => {
+      const updated = [...prev, { role: "user", content: userMsg, time }];
+      historyForBackend = updated.map(({ role, content }) => ({ role, content }));
+      return updated;
+    });
     setLoading(true);
 
     try {
-      // Build the conversation history in OpenAI format (role + content only)
-      const history = updatedMessages.map(({ role, content }) => ({ role, content }));
-      const data = await sipAgent({ messages: history, mode: "chat" });
+      const data = await sipAgent({ messages: historyForBackend, mode: "chat" });
       const reply = data?.reply || getBotResponse(userMsg);
       setMessages(prev => [...prev, {
         role: "assistant",
         content: reply,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       }]);
-    } catch {
+    } catch (err) {
+      console.error("[SipBot] sipAgent error:", err);
       const reply = getBotResponse(userMsg);
       setMessages(prev => [...prev, {
         role: "assistant",
