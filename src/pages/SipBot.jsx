@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Mic, RotateCcw, Zap, ShoppingCart } from "lucide-react";
 import { CartItem, User, Store, Product } from "@/api/entities";
+import { sipAgent } from "@/api/functions";
 
 const QUICK_PROMPTS = [
   { text: "What's good for a party of 10?", emoji: "🎉" },
@@ -83,18 +84,30 @@ export default function SipBot() {
     setInput("");
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-    setMessages(prev => [...prev, { role: "user", content: userMsg, time }]);
+    const updatedMessages = [...messages, { role: "user", content: userMsg, time }];
+    setMessages(updatedMessages);
     setLoading(true);
 
-    // Try backend AI, fallback to local responses
-    await new Promise(r => setTimeout(r, 800));
-    const reply = getBotResponse(userMsg);
-    setMessages(prev => [...prev, {
-      role: "assistant",
-      content: reply,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    }]);
-    setLoading(false);
+    try {
+      // Build the conversation history in OpenAI format (role + content only)
+      const history = updatedMessages.map(({ role, content }) => ({ role, content }));
+      const data = await sipAgent({ messages: history, mode: "chat" });
+      const reply = data?.reply || getBotResponse(userMsg);
+      setMessages(prev => [...prev, {
+        role: "assistant",
+        content: reply,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      }]);
+    } catch {
+      const reply = getBotResponse(userMsg);
+      setMessages(prev => [...prev, {
+        role: "assistant",
+        content: reply,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      }]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const clearChat = () => {
