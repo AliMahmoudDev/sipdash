@@ -376,6 +376,12 @@ export default function Cart() {
     setPlacing(true);
     try {
       const orderIds = [];
+      // Distribute points discount proportionally across stores by their subtotal weight
+      const totalRaw = storeIds.reduce((sum, sid) => {
+        const items = storeGroups[sid];
+        return sum + items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+      }, 0);
+
       // Place one order per store
       for (const storeId of storeIds) {
         const storeItems = storeGroups[storeId];
@@ -385,7 +391,11 @@ export default function Cart() {
         const storeSub = storeRaw - storeSavings;
         const storeFee = 2.99;
         const storeSvc = parseFloat((storeRaw * 0.05).toFixed(2));
-        const storeTotal = storeSub + storeFee + storeSvc;
+        // Apply points discount proportionally to each store's share of the raw subtotal
+        const storePointsDiscount = totalRaw > 0
+          ? parseFloat(((storeRaw / totalRaw) * pointsDiscount).toFixed(2))
+          : 0;
+        const storeTotal = Math.max(0, storeSub + storeFee + storeSvc - storePointsDiscount);
         const storeName = storeMap[storeId]?.name || "Store";
 
         const items = storeItems.map(i => ({
@@ -405,6 +415,7 @@ export default function Cart() {
           subtotal: storeSub,
           delivery_fee: storeFee,
           service_fee: storeSvc,
+          points_discount: storePointsDiscount,
           total: storeTotal,
           status: "Confirmed",
           delivery_address: address,

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Mic, RotateCcw, Zap, ShoppingCart } from "lucide-react";
-import { CartItem, User, Store, Product } from "@/api/entities";
 
 const QUICK_PROMPTS = [
   { text: "What's good for a party of 10?", emoji: "🎉" },

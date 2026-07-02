@@ -95,8 +95,13 @@ export default function Home() {
 
   const filteredStores = stores.filter(s => {
     const matchSearch = !searchQuery || s.name.toLowerCase().includes(searchQuery.toLowerCase()) || (s.description || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return matchSearch;
+    const matchCategory = selectedCategory === "All" || (s.categories || []).includes(selectedCategory) || (s.description || "").toLowerCase().includes(selectedCategory.toLowerCase());
+    return matchSearch && matchCategory;
   });
+
+  const filteredFeaturedProducts = featuredProducts.filter(p =>
+    selectedCategory === "All" || p.category === selectedCategory
+  );
 
   const promo = PROMOS[promoIdx];
 
@@ -212,7 +217,7 @@ export default function Home() {
           {[
             { icon: "⚡", label: "Flash Deals", to: "#flash-deals", color: "bg-red-50 text-red-700" },
             { icon: "🎁", label: "Bundles", to: "#", color: "bg-purple-50 text-purple-700" },
-            { icon: "📅", label: "Schedule", to: "/schedule", color: "bg-blue-50 text-blue-700" },
+            { icon: "📅", label: "Schedule", to: "/party-planner", color: "bg-blue-50 text-blue-700" },
             { icon: "🎉", label: "Party Kit", to: "/party-planner", color: "bg-amber-50 text-amber-700" },
           ].map(item => (
             <Link key={item.label} to={item.to} className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl ${item.color} hover:opacity-80 transition-opacity`}>
@@ -279,7 +284,7 @@ export default function Home() {
         </section>
 
         {/* Featured Products */}
-        {featuredProducts.length > 0 && (
+        {filteredFeaturedProducts.length > 0 && (
           <section className="mb-6">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
@@ -288,7 +293,7 @@ export default function Home() {
               <span className="text-xs text-amber-600 font-semibold">See all →</span>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-              {featuredProducts.map(product => (
+              {filteredFeaturedProducts.map(product => (
                 <Link key={product.id} to={`/store/${product.store_id}`}
                   className="flex-shrink-0 w-40 bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all hover:-translate-y-0.5"
                 >

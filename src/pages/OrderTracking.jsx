@@ -119,7 +119,7 @@ function LiveMapView({ status, storeName, driverName }) {
 }
 
 export default function OrderTracking() {
-  const { id } = useParams();
+  const { orderId: id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 

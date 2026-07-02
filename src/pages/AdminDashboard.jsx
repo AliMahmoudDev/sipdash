@@ -31,11 +31,13 @@ export default function AdminDashboard() {
   useEffect(() => { loadAll(); }, []);
 
   const loadAll = async () => {
-    const [o, s, l, p] = await Promise.all([
-      Order.list(), Store.list(), LoyaltyAccount.list(), Product.list()
-    ]);
-    setOrders(o.sort((a, b) => new Date(b.created_date) - new Date(a.created_date)));
-    setStores(s); setLoyalty(l); setProducts(p);
+    try {
+      const [o, s, l, p] = await Promise.all([
+        Order.list(), Store.list(), LoyaltyAccount.list(), Product.list()
+      ]);
+      setOrders(o.sort((a, b) => new Date(b.created_date) - new Date(a.created_date)));
+      setStores(s); setLoyalty(l); setProducts(p);
+    } catch (e) { console.error(e); }
     setLoading(false);
   };
 
@@ -47,7 +49,7 @@ export default function AdminDashboard() {
     await Notification.create({
       customer_id: order.customer_id,
       type: "order_update",
-      title: `Order ${next} ${next === "Delivering" ? "🚗" : next === "Delivered" ? "✅" : "🍶"}`,
+      title: `Order ${next} ${next === "Out for Delivery" ? "🚗" : next === "Delivered" ? "✅" : "🍶"}`,
       message: next === "Delivered" ? "Your order was delivered! Enjoy 🥂" : next === "Out for Delivery" ? "Driver is on the way!" : "Your order is being prepared!",
       emoji: next === "Delivered" ? "✅" : next === "Out for Delivery" ? "🚗" : "🍶",
       is_read: false, order_id: order.id, link: `/order/${order.id}`,
