@@ -24,7 +24,7 @@ const TIER_STYLES = {
 
 function NotificationSettings() {
   const [permState, setPermState] = useState(() => isPushSupported() ? getPermissionState() : "unsupported");
-  const [promoOptOut, setPromoOptOutState] = useState(hasOptedOutOfPromo);
+  const [promoOptOut, setPromoOptOutState] = useState(() => hasOptedOutOfPromo());
   const [enabling, setEnabling] = useState(false);
 
   const handleEnable = async () => {
